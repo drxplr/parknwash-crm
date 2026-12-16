@@ -107,8 +107,8 @@ export function entryMoney(b: BookingEntry) {
 export type BookingBucket = 'upcoming' | 'past' | 'cancelled'
 export function bookingBucket(b: BookingEntry, today: string): BookingBucket {
   if (['Cancelled', 'Rejected', 'No-show'].includes(b.status)) return 'cancelled'
-  if (b.status === 'In progress') return 'upcoming'
   if (b.status === 'Completed' || b.date < today) return 'past'
+  if (b.status === 'In progress') return 'upcoming'
   if (
     b.date === today &&
     today === swissToday() &&

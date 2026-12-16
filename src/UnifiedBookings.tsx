@@ -114,19 +114,25 @@ export function UnifiedBookingList({
   const [pagination, setPagination] = useState({ scope: '', page: 1 })
   const listTop = useRef<HTMLDivElement>(null)
   const sorted = sortBookingEntries(entries, sort)
+  const pastPeriod = !!rangeNavigation?.end && rangeNavigation.end < today
   const groups = [
     { key: 'upcoming' as const, label: 'Active' },
     { key: 'past' as const, label: 'Past' },
     { key: 'cancelled' as const, label: 'Cancelled' },
-  ].map((g) => ({ ...g, rows: sorted.filter((b) => bookingBucket(b, today) === g.key) }))
+  ]
+    .filter((g) => !pastPeriod || g.key !== 'upcoming')
+    .map((g) => ({ ...g, rows: sorted.filter((b) => bookingBucket(b, today) === g.key) }))
   const period = rangeNavigation?.label ?? ''
   const defaultBucket =
     rangeNavigation?.end &&
     rangeNavigation.end < today &&
     groups.some((g) => g.key === 'past' && g.rows.length > 0)
       ? 'past'
-      : (groups.find((g) => g.rows.length > 0)?.key ?? 'upcoming')
-  const bucket = selection?.period === period ? selection.bucket : defaultBucket
+      : (groups.find((g) => g.rows.length > 0)?.key ?? (pastPeriod ? 'past' : 'upcoming'))
+  const bucket =
+    selection?.period === period && groups.some((g) => g.key === selection.bucket)
+      ? selection.bucket
+      : defaultBucket
   const current = groups.find((g) => g.key === bucket)!
   const pageSize = 25
   const scope = `${bucket}:${sort}:${rangeNavigation?.label ?? ''}:${entries.map((b) => `${b.id}/${b.date}/${b.status}`).join('|')}`
