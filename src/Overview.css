@@ -281,21 +281,21 @@
 .overview-week-days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid #eef0f3;
-  border-radius: 14px;
-  background: #f7f8fa;
+  gap: 0;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 .overview-week-day {
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 5px;
-  padding: 9px 2px 8px;
+  gap: 2px;
+  padding: 4px 2px;
   min-width: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: transparent;
   color: #171717;
   cursor: pointer;
@@ -327,10 +327,8 @@
   box-shadow: inset 0 0 0 1px #bdd4ff;
 }
 .overview-week-day[aria-pressed='true'] {
-  background: #fff;
-  box-shadow:
-    0 1px 5px #172b4d12,
-    0 0 0 1px #e8ebf0;
+  background: transparent;
+  box-shadow: none;
 }
 .overview-week-day[aria-pressed='true'] strong {
   color: #fff;
@@ -344,7 +342,7 @@
   color: #404040;
 }
 .overview-week-day:hover {
-  background: #eceff4;
+  background: #f8f9fb;
   text-decoration: none;
 }
 .overview-week-day[aria-pressed='true']:hover {
@@ -415,8 +413,8 @@
     gap: 3px;
   }
   .overview-week-day {
-    padding: 7px 1px;
-    gap: 4px;
+    padding: 4px 1px;
+    gap: 2px;
     border-radius: 10px;
   }
   .overview-week-day small {

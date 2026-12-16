@@ -138,11 +138,11 @@ export function WorkTimeEditor({
         <Clock3 size={16} aria-hidden="true" />
         <span>Work time</span>
         <span className="work-time-preview">
-          Plan {formatWorkTime(booking.duration)}
-          <span> · </span>
-          {entry
-            ? `${entry.source === 'planned' ? 'From plan' : 'Actual'} ${formatWorkTime(entry.minutes)}`
-            : 'Not entered'}
+          {entry?.source === 'planned'
+            ? `${formatWorkTime(entry.minutes)} · from plan`
+            : entry
+              ? `${formatWorkTime(entry.minutes)} actual · ${formatWorkTime(booking.duration)} planned`
+              : `${formatWorkTime(booking.duration)} planned · not entered`}
         </span>
         <ChevronDown size={14} aria-hidden="true" />
       </summary>

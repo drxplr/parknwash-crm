@@ -3,10 +3,12 @@ import type { ReportsApi } from './reportModel'
 import { StatusBadge, PaymentBadge } from './StatusBadge'
 import { WorkTimeEditor, WorkTimeSummary } from './WorkTime'
 import type { WorkTimeSave } from './workTimeModel'
+import { formatWorkTime } from './workTimeModel'
 import { BookingCustomerSearch } from './BookingCustomerSearch'
 import './Overview.css'
 import { OverviewAgenda } from './OverviewAgenda'
 import './NewBooking.css'
+import './BookingDetail.css'
 import { WasherWorkspace } from './WasherWorkspace'
 import { canAssignWash } from './teamRoles'
 import { RegionBadge } from './RegionBadge'
@@ -47,7 +49,6 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
-  Sparkles,
   Users,
   X,
   Building2,
@@ -1713,10 +1714,16 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
           (detail.kind === 'booking' ? store.bookings.some((b) => b.id === detail.id) : true) && (
             <Dialog
               key={`${detail.kind}-${detail.id}`}
-              className={detail.kind === 'customer' ? 'client-drawer' : undefined}
+              className={
+                detail.kind === 'customer'
+                  ? 'client-drawer'
+                  : detail.kind === 'booking'
+                    ? 'booking-drawer'
+                    : undefined
+              }
               title={
                 detail.kind === 'booking'
-                  ? `Bookings / ${detail.id}`
+                  ? 'Booking details'
                   : detail.kind === 'customer'
                     ? 'Customer'
                     : 'Vehicles / Profile'
@@ -2256,44 +2263,82 @@ function BookingDetail({
     [agreedPrice, setAgreedPrice] = useState(String(b.price))
   return (
     <div className="booking-detail">
-      <div className="detail-hero">
-        <div className="detail-service-icon">
-          <Sparkles size={25} />
+      <section className="booking-summary">
+        <div className="booking-summary-badges">
+          <Badge status={b.status} />
+          <RegionBadge region={b.region ?? c.region} />
         </div>
-        <Badge status={b.status} />
-        <h2>{b.service.replace(' · L+', ' · XL')}</h2>
-        <p>
-          {v.model} · {b.id}
-        </p>
+        <button className="booking-customer-link" onClick={openCustomer}>
+          <h2>{c.name}</h2>
+          <ArrowUpRight size={16} />
+        </button>
+        <button className="booking-car-link" onClick={openVehicle}>
+          <CarFront size={17} />
+          <strong>{v.model}</strong>
+          <span className="vehicle-size">{sizeLabels[v.size] ?? '—'}</span>
+          <span>{v.plate}</span>
+          <ArrowUpRight size={14} />
+        </button>
+        <p className="booking-service-name">{b.service.split(' · ')[0]}</p>
+        <div className="booking-when">
+          <span>
+            <CalendarDays size={15} />
+            {dayLabel(b.date, {
+              weekday: 'short',
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+            })}{' '}
+            · {b.time}
+          </span>
+          <span>
+            <Clock3 size={15} />
+            {formatWorkTime(b.duration)}
+          </span>
+        </div>
+      </section>
+      <div className="detail-section payment-row">
+        <div>
+          <h3>Payment</h3>
+          <p>
+            <PaymentBadge label={b.paid ? 'Paid' : 'Unpaid'} />
+          </p>
+        </div>
+        <strong>{money(b.price)}</strong>
+        <button className="btn small-btn" onClick={() => onUpdate({ paid: !b.paid })}>
+          {b.paid ? 'Mark unpaid' : 'Mark paid'}
+        </button>
       </div>
-      <div className="detail-grid">
+      <div className="booking-location">
+        <MapPin size={16} />
         <div>
-          <CalendarDays size={16} />
-          <span>
-            Date & time
-            <strong>
-              {dayLabel(b.date, {
-                weekday: 'short',
-                day: 'numeric',
-                month: 'short',
-                year: 'numeric',
-              })}{' '}
-              · {b.time}
-            </strong>
-          </span>
+          <span className="booking-section-label">Service address</span>
+          <p>{b.address || 'Address not added'}</p>
         </div>
-        <div>
-          <Clock3 size={16} />
-          <span>
-            Duration<strong>{b.duration} minutes</strong>
-          </span>
-        </div>
-        <div>
-          <MapPin size={16} />
-          <span>
-            Service location<strong>{b.address}</strong>
-            <RegionBadge region={b.region ?? c.region} />
-          </span>
+      </div>
+      <div className="detail-section booking-team-status">
+        <label className="field">
+          Booking status
+          <Select
+            aria-label="Booking status"
+            value={b.status}
+            onChange={(e) => onUpdate({ status: e.target.value as Status })}
+          >
+            {statuses.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </Select>
+        </label>
+        <div className="booking-team">
+          <span className="booking-section-label">Assigned team</span>
+          <div className="assigned-team">
+            {b.staffIds.map((id) => (
+              <div key={id}>
+                <Avatar small name={staff.find((s) => s.id === id)!.name} />
+                {staff.find((s) => s.id === id)!.name}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
       <WorkTimeEditor booking={b} store={store} onSave={onSaveTime} />
@@ -2392,74 +2437,6 @@ function BookingDetail({
         </form>
       </details>
 
-      <div className="detail-section">
-        <h3>Customer & vehicle</h3>
-        <button className="owner-card" onClick={openCustomer}>
-          <Avatar name={c.name} customer={c} />
-          <div>
-            <strong>{c.name}</strong>
-            <span>
-              {customerTypeLabel(c.type)} · {c.region}
-            </span>
-          </div>
-          <ArrowUpRight size={16} />
-        </button>
-        <button className="profile-vehicle" onClick={openVehicle}>
-          <CarFront size={23} />
-          <div>
-            <strong>
-              {v.model}{' '}
-              <small
-                className="vehicle-size"
-                title={v.notes.startsWith('[Size review]') ? 'Size needs review' : 'Vehicle size'}
-              >
-                {sizeLabels[v.size] ?? '—'}
-                {v.notes.startsWith('[Size review]') ? ' ?' : ''}
-              </small>
-            </strong>
-            <span>
-              {[v.plate, v.color].filter(Boolean).join(' · ') || 'Vehicle details needed'}
-            </span>
-          </div>
-          <ArrowUpRight size={16} />
-        </button>
-      </div>
-      <div className="detail-section">
-        <h3>Team & status</h3>
-        <label className="field">
-          Booking status
-          <Select
-            aria-label="Booking status"
-            value={b.status}
-            onChange={(e) => onUpdate({ status: e.target.value as Status })}
-          >
-            {statuses.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </Select>
-        </label>
-        <div className="assigned-team">
-          {b.staffIds.map((id) => (
-            <div key={id}>
-              <Avatar small name={staff.find((s) => s.id === id)!.name} />
-              {staff.find((s) => s.id === id)!.name}
-            </div>
-          ))}
-        </div>
-        <p className="muted">Assigned team · {b.region ?? c.region}</p>
-      </div>
-      <div className="detail-section payment-row">
-        <div>
-          <h3>Payment</h3>
-          <p>
-            <PaymentBadge label={b.paid ? 'Paid' : 'Unpaid'} />
-          </p>
-        </div>
-        <strong>{money(b.price)}</strong>
-        <button className="btn small-btn" onClick={() => onUpdate({ paid: !b.paid })}>
-          {b.paid ? 'Mark unpaid' : 'Mark paid'}
-        </button>
-      </div>
       <details className="detail-section">
         <summary>Edit agreed price</summary>
         <form
