@@ -8,6 +8,7 @@ import {
   presetRange,
   previousRange,
   reportMetrics,
+  reportStatus,
   trend,
   validRange,
   vehicleSize,
@@ -89,6 +90,29 @@ describe('report boundaries and comparisons', () => {
   })
 })
 describe('financial facts, never current catalogue prices', () => {
+  it('separates booking value from completed revenue without counting cancelled or unknown amounts', () => {
+    const r = reportMetrics(
+      data([
+        fact({ price: 100 }),
+        fact({ status: 'Confirmed', price: 150 }),
+        fact({ status: 'Pending', price: 75 }),
+        fact({ status: 'In progress', price: 50 }),
+        fact({ status: 'Confirmed', price: null }),
+        fact({ status: 'Cancelled', price: 900 }),
+        fact({ status: 'Rejected', price: 900 }),
+        fact({ status: 'No-show', price: 900 }),
+        fact({ status: 'Confirmed', currency: 'EUR', price: 900 }),
+      ]),
+      filter,
+    )
+    expect(r.bookingValue).toBe(37500)
+    expect(r.revenue).toBe(10000)
+    expect(r.open).toHaveLength(5)
+    expect(r.knownBookingPrices).toHaveLength(4)
+    expect(r.valuedBookings).toHaveLength(6)
+    expect(reportStatus('completed')).toBe(reportStatus('Completed'))
+    expect(reportStatus('canceled')).toBe('Cancelled')
+  })
   it('excludes cancelled/rejected/no-show/pending while retaining complimentary services and integer cents', () => {
     const r = reportMetrics(
       data([

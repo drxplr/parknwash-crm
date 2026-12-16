@@ -91,6 +91,23 @@ export function validRange(start: string, end: string) {
 export const completed = (f: ReportFact) => f.status.toLowerCase() === 'completed'
 export const cancelled = (f: ReportFact) =>
   ['cancelled', 'canceled'].includes(f.status.toLowerCase())
+export const openBooking = (f: ReportFact) =>
+  ['pending', 'confirmed', 'in progress'].includes(f.status.toLowerCase())
+export function reportStatus(status: string) {
+  const key = status.trim().toLowerCase()
+  return (
+    {
+      pending: 'Pending',
+      confirmed: 'Confirmed',
+      'in progress': 'In progress',
+      completed: 'Completed',
+      cancelled: 'Cancelled',
+      canceled: 'Cancelled',
+      rejected: 'Rejected',
+      'no-show': 'No-show',
+    }[key] ?? status
+  )
+}
 export const revenuePrice = (f: ReportFact) =>
   f.currency?.toUpperCase() === 'CHF' &&
   f.price !== null &&
@@ -184,6 +201,8 @@ export function reportMetrics(data: ReportData, filter: ReportFilter) {
   const done = facts.filter(completed),
     priced = done.filter((f) => revenuePrice(f) !== null)
   const revenue = priced.reduce((s, f) => s + revenuePrice(f)!, 0)
+  const valuedBookings = facts.filter((f) => completed(f) || openBooking(f))
+  const knownBookingPrices = valuedBookings.filter((f) => revenuePrice(f) !== null)
   const lifetime = new Map<string, number>()
   // Returning means 2+ completed bookings as of period end in the selected region/type.
   for (const f of scoped)
@@ -242,6 +261,10 @@ export function reportMetrics(data: ReportData, filter: ReportFilter) {
     done,
     priced,
     revenue,
+    valuedBookings,
+    knownBookingPrices,
+    bookingValue: knownBookingPrices.reduce((sum, f) => sum + revenuePrice(f)!, 0),
+    open: facts.filter(openBooking),
     aov: average(revenue, priced.length),
     returning,
     served: served.size,

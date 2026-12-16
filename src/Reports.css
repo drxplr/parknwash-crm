@@ -425,3 +425,121 @@
   flex-wrap: nowrap;
   overflow-x: auto;
 }
+
+/* Keep the definition next to the number, rather than only in a tooltip. */
+.report-kpis {
+  gap: 12px;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  align-items: stretch;
+}
+.report-kpi {
+  padding: 18px;
+  border: 1px solid #e8e8e8;
+  background: #fff;
+  border-radius: 16px;
+  gap: 10px;
+}
+.report-kpi > span {
+  color: #525252;
+  font-size: 12px;
+  line-height: 1.4;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.report-kpi strong {
+  font-weight: 500;
+  font-size: clamp(24px, 2.2vw, 32px);
+  letter-spacing: -0.7px;
+  overflow-wrap: anywhere;
+}
+.report-kpi-caption {
+  margin: 0;
+  font-size: 11px;
+  color: #626262;
+  line-height: 1.5;
+  max-width: 32ch;
+}
+.report-kpi .report-change {
+  margin-top: auto;
+  padding-top: 4px;
+}
+.report-period-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.report-period-summary > strong {
+  font-weight: 500;
+  margin-right: 4px;
+}
+.report-state {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #eaeaea;
+  color: #525252;
+  font-variant-numeric: tabular-nums;
+}
+.report-state-completed {
+  background: #e5f4ec;
+  color: #176444;
+}
+.report-state-open {
+  background: #e9f0ff;
+  color: #174eae;
+}
+.report-period-summary .text-button {
+  margin-left: auto;
+  font-size: 12px;
+}
+.report-status-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px 14px;
+  border: 1px solid #eed9ac;
+  border-radius: 10px;
+  background: #fff9ee;
+  color: #754d14;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.report-status-notice > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.report-status-notice p {
+  margin: 0;
+}
+.report-status-notice strong {
+  font-weight: 500;
+}
+.report-comparison-period {
+  font-size: 11px;
+  color: #525252;
+}
+@media (max-width: 600px) {
+  .report-kpis {
+    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .report-kpi {
+    padding: 14px;
+  }
+  .report-kpi strong {
+    font-size: 24px;
+  }
+  .report-kpi-caption {
+    font-size: 11px;
+  }
+  .report-period-summary .text-button {
+    margin-left: 0;
+  }
+  .report-period-summary > strong {
+    flex-basis: 100%;
+  }
+}

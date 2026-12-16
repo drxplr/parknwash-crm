@@ -49,6 +49,7 @@ export function Kpi({
   now,
   before,
   hint,
+  caption,
   unit,
 }: {
   label: string
@@ -56,6 +57,7 @@ export function Kpi({
   now: number | null
   before: number | null
   hint: string
+  caption: string
   unit?: string
 }) {
   return (
@@ -65,6 +67,7 @@ export function Kpi({
         <Hint text={hint} />
       </span>
       <strong>{value}</strong>
+      <p className="report-kpi-caption">{caption}</p>
       <Change now={now} before={before} unit={unit} />
     </div>
   )

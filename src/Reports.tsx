@@ -13,11 +13,11 @@ import {
   rate,
 } from './ReportComponents'
 import { useEffect, useMemo, useState } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { Info, RefreshCw } from 'lucide-react'
 import { PageHeader } from './PageHeader'
 import { Select } from './Select'
 import { buildBookingEntries } from './bookingEntries'
-import { dayLabel } from './model'
+import { dayLabel, swissToday } from './model'
 import type { Store } from './model'
 import {
   average,
@@ -29,6 +29,7 @@ import {
   presetRange,
   previousRange,
   reportMetrics,
+  reportStatus,
   reportTabs,
   validRange,
   vehicleSize,
@@ -145,12 +146,17 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
   const brands = groups(brandLabel)
     .slice(0, 10)
     .map((r) => r.label)
+  const pastOpen = report?.open.filter((f) => f.date < swissToday()).length ?? 0
+  const earned =
+    report && (report.done.length === 0 || report.priced.length > 0) ? report.revenue : null
+  const previousEarned =
+    previous && (previous.done.length === 0 || previous.priced.length > 0) ? previous.revenue : null
   return (
     <ReportComparison.Provider value={compare}>
       <div className="reports-workspace">
         <PageHeader
           title="Reports"
-          meta="CHF"
+          meta="Service dates · Zurich · CHF"
           actions={
             <button
               className="icon-btn"
@@ -246,6 +252,11 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
               />
             )}
           </label>
+          {compare && rangeValid && (
+            <span className="report-comparison-period">
+              vs {dayLabel(previousRange(filter).start)} – {dayLabel(previousRange(filter).end)}
+            </span>
+          )}
         </div>
         <nav className="selection-tabs" aria-label="Report sections">
           {reportTabs.map((t) => (
@@ -274,6 +285,21 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
         )}
         {!loading && !error && report && previous && (
           <>
+            {['Overview', 'Revenue'].includes(tab) && report.facts.length > 0 && (
+              <div className="report-period-summary" aria-label="Bookings in this period">
+                <strong>{number(report.facts.length)} bookings in this period</strong>
+                <span className="report-state report-state-completed">
+                  {number(report.done.length)} completed
+                </span>
+                <span className="report-state report-state-open">
+                  {number(report.open.length)} open
+                </span>
+                <span className="report-state">{number(report.cancelled)} cancelled</span>
+                <button className="text-button" onClick={() => setTab('Bookings')}>
+                  Booking report
+                </button>
+              </div>
+            )}
             {report.facts.length === 0 && (
               <div className="report-notice">
                 No bookings in this period. Try a different date range.
@@ -282,7 +308,10 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
             {((tab !== 'Bookings' && report.done.length > report.priced.length) ||
               (tab === 'Revenue' && report.done.length > report.paymentKnown)) && (
               <div className="report-coverage">
-                <span>Incomplete financial data</span>
+                <span>
+                  Known prices: {report.priced.length} of {report.done.length} completed washes.
+                  Totals exclude missing amounts.
+                </span>
                 <Hint
                   text={`${report.priced.length}/${report.done.length} completed washes have valid CHF prices. Payment amounts are known for ${report.paymentKnown}/${report.done.length}. Figures include known amounts only.`}
                 />
@@ -292,15 +321,21 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
               {(tab === 'Overview' || tab === 'Revenue') && (
                 <>
                   <Kpi
-                    label="Revenue"
-                    value={chf(report.revenue)}
-                    now={report.revenue}
-                    before={previous.revenue}
+                    label="Completed revenue"
+                    value={chf(earned)}
+                    now={earned}
+                    before={previousEarned}
+                    caption={
+                      report.done.length === 0
+                        ? 'No washes marked Completed in this period'
+                        : `From ${number(report.priced.length)} completed washes with known prices`
+                    }
                     hint="Sum of known non-negative historical CHF booking prices for Completed services on their Zurich service date. Includes complimentary services; cancelled, no-show, rejected and non-CHF records excluded. This is not cash received."
                   />
                   {tab === 'Overview' ? (
                     <Kpi
                       label="Completed washes"
+                      caption={`Of ${number(report.facts.length)} bookings in this period`}
                       value={number(report.done.length)}
                       now={report.done.length}
                       before={previous.done.length}
@@ -309,14 +344,24 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
                   ) : (
                     <>
                       <Kpi
-                        label="Recorded payments"
+                        label="Payments · completed washes"
+                        caption={
+                          report.paymentKnown
+                            ? `Payment amounts known for ${report.paymentKnown} of ${report.done.length} washes`
+                            : 'No payment amounts recorded for completed washes'
+                        }
                         value={report.paymentKnown ? chf(report.collected) : '—'}
                         now={report.paymentKnown ? report.collected : null}
                         before={previous.paymentKnown ? previous.collected : null}
                         hint={`Payments attributed to completed services in this period, not cash flow. Known for ${report.paymentKnown} of ${report.done.length} washes. Imported numeric amounts include partial payments; live Paid means full booking price.`}
                       />
                       <Kpi
-                        label="Outstanding"
+                        label="Unpaid · completed washes"
+                        caption={
+                          report.outstandingKnown
+                            ? `Balances known for ${report.outstandingKnown} of ${report.done.length} washes`
+                            : 'No balances recorded for completed washes'
+                        }
                         value={report.outstandingKnown ? chf(report.outstanding) : '—'}
                         now={report.outstandingKnown ? report.outstanding : null}
                         before={previous.outstandingKnown ? previous.outstanding : null}
@@ -325,7 +370,12 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
                     </>
                   )}
                   <Kpi
-                    label="Avg. booking"
+                    label="Average completed wash"
+                    caption={
+                      report.priced.length
+                        ? `Completed revenue ÷ ${number(report.priced.length)} priced washes`
+                        : 'Needs a completed wash with a known price'
+                    }
                     value={chf(report.aov)}
                     now={report.aov}
                     before={previous.aov}
@@ -333,12 +383,24 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
                   />
                   {tab === 'Overview' && (
                     <Kpi
-                      label="Repeat customers"
-                      value={rate(report.repeatRate)}
-                      now={report.repeatRate}
-                      before={previous.repeatRate}
-                      unit="pp"
-                      hint="Share of customers served in this period with at least 2 completed bookings up to period end under the selected region/type filters. B2B company counts once."
+                      label="Booking value"
+                      value={chf(
+                        report.valuedBookings.length && !report.knownBookingPrices.length
+                          ? null
+                          : report.bookingValue,
+                      )}
+                      now={
+                        report.valuedBookings.length && !report.knownBookingPrices.length
+                          ? null
+                          : report.bookingValue
+                      }
+                      before={
+                        previous.valuedBookings.length && !previous.knownBookingPrices.length
+                          ? null
+                          : previous.bookingValue
+                      }
+                      caption={`Open + completed · CHF prices known for ${number(report.knownBookingPrices.length)} of ${number(report.valuedBookings.length)}`}
+                      hint="Known CHF prices for Pending, Confirmed, In progress and Completed bookings in this service-date period, including future bookings. Cancelled, Rejected and No-show are excluded. This is booking value, not completed revenue or cash received."
                     />
                   )}
                 </>
@@ -347,6 +409,7 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
                 <>
                   <Kpi
                     label="Total bookings"
+                    caption="All statuses · by scheduled service date"
                     value={number(report.facts.length)}
                     now={report.facts.length}
                     before={previous.facts.length}
@@ -354,6 +417,7 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
                   />
                   <Kpi
                     label="Completed"
+                    caption={`Of ${number(report.facts.length)} bookings in this period`}
                     value={number(report.done.length)}
                     now={report.done.length}
                     before={previous.done.length}
@@ -361,6 +425,7 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
                   />
                   <Kpi
                     label="Cancelled"
+                    caption="Excludes rejected bookings and no-shows"
                     value={number(report.cancelled)}
                     now={report.cancelled}
                     before={previous.cancelled}
@@ -368,6 +433,7 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
                   />
                   <Kpi
                     label="Cancellation rate"
+                    caption={`${number(report.cancelled)} cancelled ÷ ${number(report.facts.length)} total bookings`}
                     value={rate(report.cancelRate)}
                     now={report.cancelRate}
                     before={previous.cancelRate}
@@ -380,6 +446,7 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
                 <>
                   <Kpi
                     label="Total customers"
+                    caption="Customer records as of the period end"
                     value={number(report.customers.length)}
                     now={report.customers.length}
                     before={previous.customers.length}
@@ -387,6 +454,11 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
                   />
                   <Kpi
                     label="New customers"
+                    caption={
+                      report.unknownCustomerDates
+                        ? `${number(report.unknownCustomerDates)} customer creation dates unknown`
+                        : 'Created during the selected period'
+                    }
                     value={
                       report.unknownCustomerDates
                         ? report.newCustomers
@@ -400,13 +472,15 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
                   />
                   <Kpi
                     label="Returning customers"
+                    caption="Served this period · at least 2 completed visits"
                     value={number(report.returning)}
                     now={report.returning}
                     before={previous.returning}
                     hint="Customers with a completed service in this period and at least 2 completed bookings through period end under selected filters."
                   />
                   <Kpi
-                    label="Repeat customers"
+                    label="Returning customer share"
+                    caption={`${number(report.returning)} returning ÷ ${number(report.served)} customers served`}
                     value={rate(report.repeatRate)}
                     now={report.repeatRate}
                     before={previous.repeatRate}
@@ -419,21 +493,28 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
                 <>
                   <Kpi
                     label="Completed washes"
+                    caption="Completed status only · CRM + imported visits"
                     value={number(report.done.length)}
                     now={report.done.length}
                     before={previous.done.length}
                     hint="Completed service records; includes imported bookings once."
                   />
                   <Kpi
-                    label="Revenue"
-                    value={chf(report.revenue)}
-                    now={report.revenue}
-                    before={previous.revenue}
+                    label="Completed revenue"
+                    value={chf(earned)}
+                    now={earned}
+                    before={previousEarned}
+                    caption={`Known prices for ${number(report.priced.length)} completed washes`}
                     hint="Known historical CHF booking prices for completed services, never today's catalogue tariff."
                   />
                   {tab === 'Vehicles' && (
                     <Kpi
                       label="Unique vehicles"
+                      caption={
+                        report.missingVehicles
+                          ? `${number(report.missingVehicles)} washes excluded: no linked vehicle`
+                          : 'Distinct vehicles among completed washes'
+                      }
                       value={number(report.uniqueVehicles)}
                       now={report.uniqueVehicles}
                       before={previous.uniqueVehicles}
@@ -441,7 +522,12 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
                     />
                   )}
                   <Kpi
-                    label="Avg. booking"
+                    label="Average completed wash"
+                    caption={
+                      report.priced.length
+                        ? `Completed revenue ÷ ${number(report.priced.length)} priced washes`
+                        : 'Needs a completed wash with a known price'
+                    }
                     value={chf(report.aov)}
                     now={report.aov}
                     before={previous.aov}
@@ -450,11 +536,22 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
                 </>
               )}
             </div>
+            {['Overview', 'Revenue', 'Bookings'].includes(tab) && pastOpen > 0 && (
+              <div className="report-status-notice" role="note">
+                <Info size={16} aria-hidden="true" />
+                <p>
+                  <strong>{number(pastOpen)} past bookings still have an open status.</strong> They
+                  count as bookings, but not completed revenue. Review their status in Bookings.
+                </p>
+              </div>
+            )}
             {tab === 'Overview' && (
               <>
                 <section className="report-panel report-primary-chart">
                   <div className="report-panel-heading">
-                    <h2>{overviewChart === 'Revenue' ? 'Revenue' : 'Bookings'} over time</h2>
+                    <h2>
+                      {overviewChart === 'Revenue' ? 'Completed revenue' : 'All bookings'} over time
+                    </h2>
                     <div className="selection-tabs" aria-label="Overview chart">
                       {['Revenue', 'Bookings'].map((t) => (
                         <button
@@ -462,7 +559,7 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
                           aria-pressed={overviewChart === t}
                           onClick={() => setOverviewChart(t)}
                         >
-                          {t}
+                          {t === 'Revenue' ? 'Completed revenue' : 'All bookings'}
                         </button>
                       ))}
                     </div>
@@ -492,7 +589,7 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
             )}
             {tab === 'Revenue' && (
               <>
-                <Panel title="Revenue trend">
+                <Panel title="Completed revenue over time">
                   <TrendChart
                     money
                     facts={report.facts}
@@ -533,7 +630,9 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
                 </Panel>
                 <ReportDetails title="Booking breakdowns">
                   <div className="report-grid">
-                    <Panel title="Booking statuses">{bars((f) => f.status, { all: true })}</Panel>
+                    <Panel title="Booking statuses">
+                      {bars((f) => reportStatus(f.status), { all: true })}
+                    </Panel>
                     <Panel title="Bookings by region">{bars(regionLabel, { all: true })}</Panel>
                     <Panel title="Bookings by service">
                       {bars((f) => f.service || 'Unknown', { all: true })}
