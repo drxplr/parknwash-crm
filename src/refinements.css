@@ -379,11 +379,11 @@ td .sub {
   box-shadow: 0 16px 64px #1717171a;
 }
 .dialog-top {
-  padding: 18px 24px;
+  padding: var(--space-4) var(--panel-inset);
   font-size: 12px;
 }
 .detail-hero {
-  padding-top: 22px;
+  padding-top: var(--space-5);
 }
 .detail-hero h2,
 .profile-heading h2,
@@ -1108,10 +1108,12 @@ summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  border-radius: 12px;
-  padding: 12px;
-  margin: 0 -12px;
+  gap: var(--space-3);
+  border-radius: 8px;
+  padding: var(--space-3);
+  margin: 0;
+  min-width: 0;
+  box-sizing: border-box;
 }
 summary::-webkit-details-marker {
   display: none;
@@ -1125,23 +1127,23 @@ summary::after {
   height: 7px;
   border-right: 1.5px solid #737373;
   border-bottom: 1.5px solid #737373;
-  transform: rotate(45deg);
-  margin: 0 6px 4px 0;
+  transform: translateY(-2px) rotate(45deg);
+  margin: 0;
   flex: 0 0 7px;
 }
 details[open] > summary::after {
-  transform: rotate(225deg);
-  margin-top: 5px;
+  transform: translateY(2px) rotate(225deg);
 }
 summary:hover {
   background: #f5f5f5;
 }
 summary:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px #0066ff30;
+  outline: 2px solid #0066ff;
+  outline-offset: -2px;
+  box-shadow: none;
 }
 details.detail-section {
-  padding: 8px 24px;
+  padding: var(--space-2) var(--panel-inset);
 }
 .inline-help summary {
   justify-content: flex-start;

@@ -1,9 +1,9 @@
 .booking-drawer .dialog-top {
-  padding: 14px 20px;
+  padding: 14px var(--panel-inset);
   font-size: 12px;
 }
 .booking-drawer .booking-summary {
-  padding: 20px 20px 16px;
+  padding: 20px var(--panel-inset) 16px;
 }
 .booking-summary-badges {
   display: flex;
@@ -70,11 +70,11 @@
   color: #8a8a8a;
 }
 .booking-drawer .detail-section {
-  padding: 14px 20px;
+  padding: 14px var(--panel-inset);
   border-bottom: 1px solid #efefef;
 }
 .booking-drawer .payment-row {
-  margin: 0 20px 16px;
+  margin: 0 var(--panel-inset) 16px;
   padding: 12px 14px;
   border: 1px solid #edf0f3;
   border-radius: 12px;
@@ -104,7 +104,7 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 0 20px 16px;
+  padding: 0 var(--panel-inset) 16px;
   border-bottom: 1px solid #efefef;
 }
 .booking-location > svg {
@@ -138,7 +138,7 @@
   font-size: 12px;
 }
 .booking-drawer .assigned-team {
-  margin: 7px 0 0;
+  margin: var(--space-2) 0 0;
   gap: 5px;
 }
 .booking-drawer .assigned-team > div {
@@ -150,41 +150,75 @@
   height: 23px;
   font-size: 9px;
 }
-.booking-drawer .booking-detail > .work-time-editor {
-  margin: 12px 20px;
-  background: #f7f8fa;
-  border-radius: 10px;
+.booking-drawer .booking-adjustments {
+  margin: var(--space-3) var(--panel-inset);
+  border: 1px solid #edf0f3;
+  border-radius: 12px;
 }
-.booking-drawer .work-time-editor > summary {
-  padding: 12px;
-  font-size: 12px;
+.booking-drawer .booking-adjustments > details {
+  margin: 0;
+  padding: 0;
+  width: auto;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
-.booking-drawer .work-time-preview {
-  font-size: 11px;
+.booking-drawer .booking-adjustments > details + details {
+  border-top: 1px solid #edf0f3;
 }
-.booking-drawer details.detail-section {
-  padding-top: 0;
-  padding-bottom: 0;
-}
-.booking-drawer details.detail-section > summary {
+.booking-drawer .booking-adjustments > details > summary {
+  display: grid;
+  grid-template-columns: 16px auto minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: var(--space-2);
   min-height: 44px;
   margin: 0;
-  padding: 14px 0;
+  padding: var(--space-3);
+  border-radius: 8px;
+  background: transparent;
   font-size: 12px;
+  font-weight: 400;
 }
-.booking-drawer details.detail-section[open] {
-  padding-bottom: 14px;
+.booking-drawer .booking-adjustments > details > summary:hover {
+  background: #f7f8fa;
+}
+.booking-drawer .booking-adjustments > details > summary::after {
+  display: none;
+}
+.booking-drawer .booking-adjustments > details > summary > svg:last-child {
+  justify-self: end;
+  color: #737373;
+}
+.booking-drawer .booking-adjustments > details[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.booking-drawer .booking-adjustments .work-time-preview,
+.booking-drawer .booking-adjustments .summary-caption {
+  min-width: 0;
+  margin: 0;
+  justify-self: end;
+  white-space: normal;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 400;
+}
+.booking-drawer .booking-adjustments .settings-section,
+.booking-drawer .booking-adjustments .work-time-body {
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-3);
+  border: 0;
 }
 .booking-drawer .summary-caption {
   font-size: 10px;
-}
-.booking-drawer .detail-section .settings-section {
-  padding: 14px 0 0;
 }
 .booking-drawer .field textarea {
   min-height: 72px;
 }
 @media (max-width: 400px) {
+  .booking-drawer {
+    --panel-inset: 16px;
+  }
   .booking-drawer .booking-summary {
     padding: 16px;
   }
@@ -195,5 +229,29 @@
   }
   .booking-drawer .booking-customer-link h2 {
     font-size: 21px;
+  }
+}
+
+@media (max-width: 600px) {
+  .booking-drawer .booking-adjustments > details > summary {
+    grid-template-columns: 16px minmax(0, 1fr) 14px;
+  }
+  .booking-drawer .booking-adjustments > details > summary > span:first-of-type {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .booking-drawer .booking-adjustments .work-time-preview,
+  .booking-drawer .booking-adjustments .summary-caption:not(:empty) {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+    text-align: left;
+  }
+  .booking-drawer .booking-adjustments .summary-caption:empty {
+    display: none;
+  }
+  .booking-drawer .booking-adjustments > details > summary > svg:last-child {
+    grid-column: 3;
+    grid-row: 1 / 3;
   }
 }

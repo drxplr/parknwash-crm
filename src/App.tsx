@@ -755,18 +755,6 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
               <PageHeader
                 title={page}
                 badge={!cloud ? 'Demo' : undefined}
-                meta={
-                  page === 'Overview'
-                    ? dayLabel(overviewDate, {
-                        weekday: 'long',
-                        day: 'numeric',
-                        month: 'long',
-                        year: 'numeric',
-                      })
-                    : page === 'Bookings'
-                      ? 'Europe/Zurich'
-                      : undefined
-                }
                 filters={
                   page !== 'Settings' && page !== 'My washes' ? (
                     <>
@@ -933,11 +921,7 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                   <section className="overview-schedule" aria-label="Selected day's schedule">
                     <div className="overview-day-heading">
                       <h3>
-                        {overviewDate === today
-                          ? 'Today'
-                          : dayLabel(overviewDate, { weekday: 'long' })}{' '}
-                        · {dayLabel(overviewDate)}{' '}
-                        <span className="count-pill">{overviewBookings.length}</span>
+                        Appointments <span className="count-pill">{overviewBookings.length}</span>
                       </h3>
                       <button
                         className="text-button"
@@ -998,38 +982,12 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                         )}
                       </div>
                     )}
-                    {overviewBookings.length > 0 && (
-                      <div className="table-footer">
-                        <span>{overviewBookings.length} bookings</span>
-                        <span>
-                          {(
-                            overviewBookings.reduce(
-                              (n, b) => n + (b.durationKnown ? b.duration : 0),
-                              0,
-                            ) / 60
-                          ).toFixed(1)}{' '}
-                          known service hours
-                        </span>
-                      </div>
-                    )}
                   </section>
                 </section>
                 <aside className="overview-sidebar" aria-label="Day summary and actions">
                   <section className="card overview-summary" aria-label="Day summary">
-                    <h2>
-                      {overviewDate === today
-                        ? 'Today'
-                        : dayLabel(overviewDate, {
-                            weekday: 'short',
-                            day: 'numeric',
-                            month: 'short',
-                          })}
-                    </h2>
+                    <h2>Day summary</h2>
                     <dl>
-                      <div>
-                        <dt>Bookings</dt>
-                        <dd>{overviewBookings.length}</dd>
-                      </div>
                       <div>
                         <dt>Completed</dt>
                         <dd>{overviewBookings.filter((b) => b.status === 'Completed').length}</dd>
@@ -1219,7 +1177,7 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                 <>
                   <div className="unified-booking-context">
                     <span>
-                      <strong>{visibleBookings.length}</strong> bookings · {range} · Europe/Zurich
+                      <strong>{visibleBookings.length}</strong> bookings · Europe/Zurich
                     </span>
 
                     {!cloud && <span className="demo-label">Fictional demo bookings</span>}
@@ -1325,12 +1283,6 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                       }}
                     />
                   )}
-                  <div className="table-footer">
-                    <span>
-                      {visibleBookings.length} bookings in this {range.toLowerCase()}
-                    </span>
-                    <span>Times in Europe/Zurich</span>
-                  </div>
                 </>
               </section>
             )}
@@ -2341,136 +2293,145 @@ function BookingDetail({
           </div>
         </div>
       </div>
-      <WorkTimeEditor booking={b} store={store} onSave={onSaveTime} />
-      <details className="detail-section">
-        <summary>
-          <span>Reschedule</span>
-          <span className="summary-caption">
-            Arrival {b.time}–
-            {String(
-              Math.floor(
-                (Number(b.time.slice(0, 2)) * 60 +
-                  Number(b.time.slice(3)) +
-                  (b.arrivalWindow ?? 30)) /
-                  60,
-              ),
-            ).padStart(2, '0')}
-            :{String((Number(b.time.slice(3)) + (b.arrivalWindow ?? 30)) % 60).padStart(2, '0')}
-          </span>
-        </summary>
-        <form
-          className="settings-section"
-          onSubmit={(e) => {
-            e.preventDefault()
-            onUpdate({ date, time, arrivalWindow, staffIds: assigned })
-          }}
-        >
-          <label className="field">
-            Date
-            <input
-              required
-              type="date"
-              value={date}
-              onInput={(e) => setDate(e.currentTarget.value)}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </label>
-          <label className="field">
-            Start time · Zurich
-            <input
-              required
-              type="time"
-              min="07:00"
-              max="19:00"
-              step="900"
-              value={time}
-              onInput={(e) => setTime(e.currentTarget.value)}
-              onChange={(e) => setTime(e.target.value)}
-            />
-          </label>
-          <label className="field">
-            Estimated arrival window · minutes
-            <input
-              required
-              type="number"
-              min="0"
-              max="120"
-              step="15"
-              value={arrivalWindow}
-              onChange={(e) => setArrivalWindow(Number(e.target.value))}
-            />
-          </label>
-          <fieldset className="staff-picker">
-            <legend>Assigned team</legend>
-            {staff
-              .filter((s) => s.region === (b.region ?? c.region) && canAssignWash(s))
-              .map((s) => (
-                <label key={s.id}>
-                  <input
-                    type="checkbox"
-                    checked={assigned.includes(s.id)}
-                    onChange={(e) =>
-                      setAssigned(
-                        e.target.checked
-                          ? [...assigned, s.id]
-                          : assigned.filter((id) => id !== s.id),
-                      )
-                    }
-                  />
-                  {s.name}
-                </label>
-              ))}
-          </fieldset>
-          {b.status !== 'Cancelled' &&
-            store.bookings.some(
-              (other) =>
-                other.id !== b.id && overlaps({ ...b, date, time, staffIds: assigned }, other),
-            ) && (
-              <p className="booking-overlap-note" role="note">
-                This time overlaps another booking for the assigned team. You can still save this
-                schedule.
-              </p>
-            )}
-          <button className="btn primary" disabled={!assigned.length}>
-            Save schedule
-          </button>
-        </form>
-      </details>
-
-      <details className="detail-section">
-        <summary>Edit agreed price</summary>
-        <form
-          className="settings-section"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const price = Number(agreedPrice)
-            if (agreedPrice.trim() && Number.isFinite(price) && price >= 0) onUpdate({ price })
-          }}
-        >
-          <label className="field">
-            Agreed price · CHF
-            <input
-              required
-              type="number"
-              min="0"
-              step="0.01"
-              value={agreedPrice}
-              onChange={(e) => setAgreedPrice(e.target.value)}
-            />
-          </label>
-          <button
-            className="btn primary"
-            disabled={
-              !agreedPrice.trim() ||
-              !Number.isFinite(Number(agreedPrice)) ||
-              Number(agreedPrice) < 0 ||
-              Number(agreedPrice) === b.price
-            }
+      <div className="booking-adjustments">
+        <WorkTimeEditor booking={b} store={store} onSave={onSaveTime} />
+        <details className="detail-section">
+          <summary>
+            <CalendarDays size={16} aria-hidden="true" />
+            <span>Reschedule</span>
+            <span className="summary-caption">
+              Arrival {b.time}–
+              {String(
+                Math.floor(
+                  (Number(b.time.slice(0, 2)) * 60 +
+                    Number(b.time.slice(3)) +
+                    (b.arrivalWindow ?? 30)) /
+                    60,
+                ),
+              ).padStart(2, '0')}
+              :{String((Number(b.time.slice(3)) + (b.arrivalWindow ?? 30)) % 60).padStart(2, '0')}
+            </span>
+            <ChevronDown size={14} aria-hidden="true" />
+          </summary>
+          <form
+            className="settings-section"
+            onSubmit={(e) => {
+              e.preventDefault()
+              onUpdate({ date, time, arrivalWindow, staffIds: assigned })
+            }}
           >
-            Save price
-          </button>
-        </form>
-      </details>
+            <label className="field">
+              Date
+              <input
+                required
+                type="date"
+                value={date}
+                onInput={(e) => setDate(e.currentTarget.value)}
+                onChange={(e) => setDate(e.target.value)}
+              />
+            </label>
+            <label className="field">
+              Start time · Zurich
+              <input
+                required
+                type="time"
+                min="07:00"
+                max="19:00"
+                step="900"
+                value={time}
+                onInput={(e) => setTime(e.currentTarget.value)}
+                onChange={(e) => setTime(e.target.value)}
+              />
+            </label>
+            <label className="field">
+              Estimated arrival window · minutes
+              <input
+                required
+                type="number"
+                min="0"
+                max="120"
+                step="15"
+                value={arrivalWindow}
+                onChange={(e) => setArrivalWindow(Number(e.target.value))}
+              />
+            </label>
+            <fieldset className="staff-picker">
+              <legend>Assigned team</legend>
+              {staff
+                .filter((s) => s.region === (b.region ?? c.region) && canAssignWash(s))
+                .map((s) => (
+                  <label key={s.id}>
+                    <input
+                      type="checkbox"
+                      checked={assigned.includes(s.id)}
+                      onChange={(e) =>
+                        setAssigned(
+                          e.target.checked
+                            ? [...assigned, s.id]
+                            : assigned.filter((id) => id !== s.id),
+                        )
+                      }
+                    />
+                    {s.name}
+                  </label>
+                ))}
+            </fieldset>
+            {b.status !== 'Cancelled' &&
+              store.bookings.some(
+                (other) =>
+                  other.id !== b.id && overlaps({ ...b, date, time, staffIds: assigned }, other),
+              ) && (
+                <p className="booking-overlap-note" role="note">
+                  This time overlaps another booking for the assigned team. You can still save this
+                  schedule.
+                </p>
+              )}
+            <button className="btn primary" disabled={!assigned.length}>
+              Save schedule
+            </button>
+          </form>
+        </details>
+
+        <details className="detail-section">
+          <summary>
+            <Tag size={16} aria-hidden="true" />
+            <span>Edit agreed price</span>
+            <span className="summary-caption" />
+            <ChevronDown size={14} aria-hidden="true" />
+          </summary>
+          <form
+            className="settings-section"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const price = Number(agreedPrice)
+              if (agreedPrice.trim() && Number.isFinite(price) && price >= 0) onUpdate({ price })
+            }}
+          >
+            <label className="field">
+              Agreed price · CHF
+              <input
+                required
+                type="number"
+                min="0"
+                step="0.01"
+                value={agreedPrice}
+                onChange={(e) => setAgreedPrice(e.target.value)}
+              />
+            </label>
+            <button
+              className="btn primary"
+              disabled={
+                !agreedPrice.trim() ||
+                !Number.isFinite(Number(agreedPrice)) ||
+                Number(agreedPrice) < 0 ||
+                Number(agreedPrice) === b.price
+              }
+            >
+              Save price
+            </button>
+          </form>
+        </details>
+      </div>
       <div className="detail-section">
         <label className="field" htmlFor="booking-notes">
           Booking notes

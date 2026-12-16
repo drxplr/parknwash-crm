@@ -230,7 +230,7 @@
   min-width: 0;
 }
 .overview-week {
-  padding: 16px;
+  padding: var(--panel-inset);
 }
 .overview-week-heading {
   display: flex;

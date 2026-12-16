@@ -3,13 +3,16 @@
 }
 .page-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  min-height: 66px;
-  margin: 0 0 18px;
+  gap: 14px;
+  min-height: 40px;
+  margin: 0 0 14px;
 }
 .page-header-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   flex: 1;
   min-width: 0;
 }
@@ -28,8 +31,8 @@
   overflow-wrap: anywhere;
 }
 .page-header-meta {
-  margin: 2px 0 0;
-  font-size: 12px;
+  margin: 0;
+  font-size: 11px;
   line-height: 18px;
   color: #737373;
 }
@@ -77,9 +80,11 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 12px;
-    min-height: 66px;
+    min-height: 40px;
   }
   .page-header-heading {
+    flex-wrap: wrap;
+    gap: 4px 10px;
     grid-column: 1;
     grid-row: 1;
   }
@@ -124,34 +129,5 @@
   }
   .directory-controls > .select-trigger {
     margin-left: auto;
-  }
-}
-
-/* Compact and consistent page rhythm. */
-.page-header {
-  min-height: 40px;
-  margin-bottom: 14px;
-  gap: 14px;
-  align-items: center;
-}
-.page-header-heading {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.page-header-meta {
-  margin: 0;
-  font-size: 11px;
-}
-.page-header-title {
-  min-height: 40px;
-}
-@media (max-width: 900px) {
-  .page-header {
-    min-height: 40px;
-  }
-  .page-header-heading {
-    flex-wrap: wrap;
-    gap: 4px 10px;
   }
 }

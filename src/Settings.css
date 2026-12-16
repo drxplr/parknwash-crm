@@ -49,11 +49,11 @@
   padding: 0;
 }
 .settings-pane {
-  padding: 24px;
-  min-height: 350px;
+  padding: var(--panel-inset);
+  min-height: 0;
 }
 .settings-pane-header {
-  margin-bottom: 24px;
+  margin-bottom: var(--space-4);
 }
 .settings-pane-header h2 {
   font-size: 19px;
