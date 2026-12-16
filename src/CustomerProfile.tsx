@@ -522,8 +522,8 @@ function AddVehicle({
     >
       <h3>Add vehicle</h3>
       <label className="field">
-        Make and model
-        <input autoFocus name="model" required placeholder="e.g. Porsche Cayenne" />
+        Vehicle / item name
+        <input autoFocus name="model" required placeholder="e.g. Porsche Cayenne, camper or sofa" />
       </label>
       <div className="form-grid">
         <label className="field">
@@ -541,6 +541,7 @@ function AddVehicle({
             <option value="Compact">S</option>
             <option value="Sedan">M</option>
             <option value="SUV">XL</option>
+            <option value="Custom">Custom · camper, sofa, other</option>
           </Select>
         </label>
       </div>

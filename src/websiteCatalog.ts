@@ -31,7 +31,10 @@ export const sizeLabels: Record<string, string> = {
   Sedan: 'M',
   Estate: 'M',
   SUV: 'XL',
+  Custom: 'Custom',
 }
+export const CUSTOM_SERVICE = 'Custom service'
+export const customService: Service = { name: CUSTOM_SERVICE, duration: 60, price: 0, tariffs: {} }
 export function websiteServices(): Service[] {
   return (['Ticino', 'Geneva'] as const).flatMap((region) =>
     websitePackages.flatMap((pkg) =>
@@ -51,6 +54,7 @@ export function websiteServices(): Service[] {
   )
 }
 export function serviceFits(service: Service, region: string, size: string) {
+  if (size === 'Custom') return service.name === CUSTOM_SERVICE
   const parts = service.name.split(' · ')
   return (
     parts.length !== 3 ||

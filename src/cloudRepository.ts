@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Store, Region, Status, Customer } from './model'
 import { swissInstant } from './model'
+import { CUSTOM_SERVICE } from './websiteCatalog'
 
 type Row = Record<string, unknown>
 export interface Snapshot {
@@ -135,7 +136,10 @@ export function snapshotToStore(s: Snapshot): Store {
       duration: Math.round(
         (Date.parse(str(b, 'ends_at')) - Date.parse(str(b, 'starts_at'))) / 60000,
       ),
-      service: str(s.services.find((r) => r.id === b.service_id) ?? {}, 'name'),
+      service:
+        b.service_id == null
+          ? CUSTOM_SERVICE
+          : str(s.services.find((r) => r.id === b.service_id) ?? {}, 'name'),
       price: number(b, 'price_chf'),
       staffIds: s.assignments.filter((r) => r.booking_id === b.id).map((r) => str(r, 'staff_id')),
       status: b.status as Status,
@@ -345,8 +349,11 @@ export function storeChanges(base: Snapshot, before: Store, after: Store): Chang
     const v = after.vehicles.find((v) => v.id === b.vehicleId)!,
       c = after.customers.find((c) => c.id === v.customerId)!
     const svc = after.settings.services.find((s) => s.name === b.service)
-    const serviceId = svc?.id ?? base.services.find((s) => s.name === b.service)?.id
-    if (!serviceId || !regionId(c.region))
+    const serviceId =
+      b.service === CUSTOM_SERVICE
+        ? null
+        : (svc?.id ?? base.services.find((s) => s.name === b.service)?.id)
+    if (serviceId === undefined || !regionId(c.region))
       throw new Error('Set a valid region and service before booking.')
     const start = swissInstant(b.date, b.time)
     // Remove old assignments first: a region change must not retain the old team.

@@ -1,0 +1,170 @@
+.month-calendar {
+  margin: 0 18px 16px;
+}
+.booking-overlap-note {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid #eed9ac;
+  border-radius: 10px;
+  background: #fff9ee;
+  color: #754d14;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.month-weekdays,
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.month-weekdays span {
+  padding: 10px 8px;
+  color: #737373;
+  font-size: 11px;
+}
+.month-grid {
+  border-top: 1px solid #e8e8e8;
+  border-left: 1px solid #e8e8e8;
+}
+.month-cell {
+  min-width: 0;
+  min-height: 120px;
+  padding: 6px;
+  border-right: 1px solid #e8e8e8;
+  border-bottom: 1px solid #e8e8e8;
+}
+.month-cell.outside-month {
+  background: #fafafa;
+  color: #a3a3a3;
+}
+.month-cell.is-today {
+  background: #f5f8ff;
+}
+.month-cell header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+.month-day,
+.month-add,
+.month-mobile-count,
+.month-event,
+.month-more {
+  border: 0;
+  cursor: pointer;
+  background: transparent;
+}
+.month-day {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 12px;
+  color: inherit;
+}
+.is-today .month-day {
+  background: #0066ff;
+  color: #fff;
+}
+.month-add {
+  display: inline-flex;
+  padding: 6px;
+  border-radius: 6px;
+  color: #737373;
+}
+.month-add:hover,
+.month-day:hover {
+  box-shadow: inset 0 0 0 1px #bdbdbd;
+}
+.month-events {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.month-event {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+  padding: 5px 4px;
+  border-radius: 5px;
+  background: #edf3ff;
+  color: #174eae;
+  font-size: 10px;
+  text-align: left;
+}
+.month-event.past {
+  background: #f1f1f1;
+  color: #626262;
+}
+.month-event.cancelled > span:last-child {
+  text-decoration: line-through;
+}
+.month-event time {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.month-event > span:last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.month-region {
+  flex-shrink: 0;
+  height: 5px;
+  width: 5px;
+  border-radius: 50%;
+  background: #737373;
+}
+.month-region.geneva {
+  background: #0066ff;
+}
+.month-region.ticino {
+  background: #c9772d;
+}
+.month-more {
+  text-align: left;
+  padding: 4px;
+  font-size: 10px;
+  color: #525252;
+}
+.month-mobile-count {
+  display: none;
+}
+.month-calendar button:focus-visible {
+  outline: 2px solid #0066ff;
+  outline-offset: 1px;
+}
+@media (max-width: 600px) {
+  .month-calendar {
+    margin: 0 8px 12px;
+  }
+  .month-cell {
+    min-height: 82px;
+    padding: 3px;
+  }
+  .month-weekdays span {
+    text-align: center;
+    padding: 8px 0;
+    font-size: 10px;
+  }
+  .month-cell header {
+    justify-content: center;
+  }
+  .month-add,
+  .month-events {
+    display: none;
+  }
+  .month-mobile-count {
+    display: block;
+    color: #174eae;
+    font-size: 11px;
+    width: 100%;
+    padding: 4px 0;
+  }
+  .month-mobile-count span {
+    display: block;
+    font-size: 8px;
+  }
+}

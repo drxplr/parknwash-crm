@@ -79,6 +79,28 @@ const fixture = (): Snapshot => ({
   messages: [],
 })
 describe('cloud repository preserves operational data', () => {
+  it('round-trips custom objects and agreed quotes without attaching a package or changing catalogue prices', () => {
+    const snapshot = fixture()
+    snapshot.bookings[0].service_id = null
+    snapshot.bookings[0].price_chf = 137.5
+    snapshot.vehicles[0].size = 'Custom'
+    snapshot.vehicles[0].model = 'Camper'
+    const before = snapshotToStore(snapshot),
+      after = structuredClone(before)
+    expect(before.bookings[0].service).toBe('Custom service')
+    expect(before.vehicles[0].size).toBe('Custom')
+    after.bookings[0].price = 215.25
+    after.bookings[0].duration = 90
+    const changes = storeChanges(snapshot, before, after)
+    expect(changes.find((c) => c.table === 'crm_bookings')?.row).toMatchObject({
+      service_id: null,
+      price_chf: 215.25,
+      ends_at: '2026-03-29T09:30:00.000Z',
+    })
+    expect(changes.some((c) => ['crm_services', 'crm_service_prices'].includes(c.table))).toBe(
+      false,
+    )
+  })
   it('maps Swiss DST dates without shifting appointments', () => {
     const s = fixture()
     expect(snapshotToStore(s).bookings[0]).toMatchObject({

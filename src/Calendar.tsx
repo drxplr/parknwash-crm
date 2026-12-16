@@ -2,8 +2,10 @@ import { formatWorkTime, bookingWorkTime } from './workTimeModel'
 import { canAssignWash } from './teamRoles'
 import { useEffect, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
-import { addDays, dayLabel, overlaps, DEMO_DATE } from './model'
-import { layoutBookings, minutes } from './calendarModel'
+import { addDays, dayLabel, DEMO_DATE } from './model'
+import { layoutBookings, minutes, monthGridDays } from './calendarModel'
+import type { CalendarRange } from './calendarModel'
+import './MonthCalendar.css'
 import { customerColorStyle } from './customerColors'
 import { bookingBucket } from './bookingEntries'
 import type { BookingEntry } from './bookingEntries'
@@ -36,7 +38,7 @@ export function ScheduleCalendar({
   team: Store['settings']['staff']
   date: string
   start: string
-  range: 'Day' | 'Week'
+  range: CalendarRange
   canCreate?: boolean
   onOpen: (id: string) => void
   onDay: (date: string) => void
@@ -83,6 +85,80 @@ export function ScheduleCalendar({
       scroll.current.scrollTop = Math.max(0, ((earliest - startHour * 60 - 30) * hourHeight) / 60)
     }
   }, [start, date, range, startHour])
+  if (range === 'Month')
+    return (
+      <div className="month-calendar" aria-label="Monthly booking calendar">
+        <div className="month-weekdays" aria-hidden="true">
+          {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => (
+            <span key={day}>{day}</span>
+          ))}
+        </div>
+        <div className="month-grid">
+          {monthGridDays(date).map((day) => {
+            const currentMonth = day.slice(0, 7) === date.slice(0, 7)
+            const entries = bookings.filter((b) => b.date === day)
+            return (
+              <section
+                key={day}
+                className={`month-cell ${currentMonth ? '' : 'outside-month'} ${day === today ? 'is-today' : ''}`}
+                aria-label={dayLabel(day, { day: 'numeric', month: 'long', year: 'numeric' })}
+              >
+                <header>
+                  <button
+                    className="month-day"
+                    aria-label={`Open ${dayLabel(day)} day schedule${entries.length ? `, ${entries.length} bookings` : ''}`}
+                    onClick={() => onDay(day)}
+                    aria-current={day === today ? 'date' : undefined}
+                  >
+                    {Number(day.slice(-2))}
+                  </button>
+                  {currentMonth && canCreate && (
+                    <button
+                      className="month-add"
+                      aria-label={`New booking ${dayLabel(day)}`}
+                      onClick={() => onCreate({ date: day, time: '09:00' })}
+                    >
+                      <Plus size={12} />
+                    </button>
+                  )}
+                </header>
+                {currentMonth && entries.length > 0 && (
+                  <>
+                    <button className="month-mobile-count" onClick={() => onDay(day)}>
+                      {entries.length} <span>bookings</span>
+                    </button>
+                    <div className="month-events">
+                      {entries.slice(0, 3).map((b) => (
+                        <button
+                          key={b.id}
+                          className={`month-event ${bookingBucket(b, today) === 'upcoming' ? 'active' : 'past'} ${bookingBucket(b, today) === 'cancelled' ? 'cancelled' : ''}`}
+                          onClick={() => onOpen(b.id)}
+                          title={`${b.time} · ${b.customer.name} · ${b.vehicleLabel} · ${b.status}`}
+                          aria-label={`${dayLabel(day)}, ${b.time}, ${b.customer.name}, ${b.vehicleLabel}, ${b.status}`}
+                        >
+                          <span
+                            className={`month-region ${b.region === 'Ticino' ? 'ticino' : b.region === 'Geneva' ? 'geneva' : ''}`}
+                            aria-label={b.region ?? 'Unassigned'}
+                          />
+                          <time>{b.time}</time>
+                          <span>{b.customer.name}</span>
+                        </button>
+                      ))}
+                      {entries.length > 3 && (
+                        <button className="month-more" onClick={() => onDay(day)}>
+                          +{entries.length - 3} more
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </section>
+            )
+          })}
+        </div>
+        <p className="schedule-hint">Select a date for its day schedule. Times in Zurich.</p>
+      </div>
+    )
   if (!columns.length) return <p className="operation-caption">No staff match these filters.</p>
   return (
     <>
@@ -231,7 +307,10 @@ export function ScheduleCalendar({
       </div>
       <p className="schedule-hint">
         {bookings.length === 0 ? 'No bookings in this period. ' : ''}
-        {canCreate ? 'Select a free time to book' : 'Calendar overview'}. Times in Zurich.
+        {canCreate
+          ? 'Select a time to book. Overlapping bookings are allowed'
+          : 'Calendar overview'}
+        . Times in Zurich.
       </p>
     </>
   )
@@ -261,28 +340,17 @@ function FreeTimes({
     .filter(
       (slot) =>
         minutes(slot.time) +
-          Math.min(...store.settings.services.map((service) => service.duration)) <=
+          Math.min(60, ...store.settings.services.map((service) => service.duration)) <=
         1200,
     )
-    .filter((slot) =>
+    .filter(() =>
       team
         .filter((s) => !staffId || s.id === staffId)
         .some(
           (s) =>
             s.region !== 'Unassigned' &&
             canAssignWash(s) &&
-            store.settings.regions[s.region].enabled &&
-            !store.bookings.some((b) =>
-              overlaps(
-                {
-                  date,
-                  time: slot.time,
-                  duration: Math.min(...store.settings.services.map((service) => service.duration)),
-                  staffIds: [s.id],
-                },
-                b,
-              ),
-            ),
+            store.settings.regions[s.region].enabled,
         ),
     )
   const active = Math.min(focus, available.length - 1)
@@ -322,20 +390,7 @@ function FreeTimes({
                 (!staffId || s.id === staffId) &&
                 s.region !== 'Unassigned' &&
                 canAssignWash(s) &&
-                store.settings.regions[s.region].enabled &&
-                !store.bookings.some((b) =>
-                  overlaps(
-                    {
-                      date,
-                      time: slot.time,
-                      duration: Math.min(
-                        ...store.settings.services.map((service) => service.duration),
-                      ),
-                      staffIds: [s.id],
-                    },
-                    b,
-                  ),
-                ),
+                store.settings.regions[s.region].enabled,
             )
             onCreate({ date, time: slot.time, staffId: member?.id })
           }}

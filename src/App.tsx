@@ -14,10 +14,11 @@ import { PageHeader } from './PageHeader'
 import { PromoCodes } from './PromoCodes'
 import type { PromoApi } from './promoRepository'
 import { DatePicker } from './DatePicker'
-import { serviceFits, sizeLabels } from './websiteCatalog'
+import { serviceFits, sizeLabels, CUSTOM_SERVICE, customService } from './websiteCatalog'
 import { ScheduleCalendar } from './Calendar'
 import type { BookingStart } from './Calendar'
-import { startOfWeek, calendarRangeLabel } from './calendarModel'
+import { startOfWeek, calendarRangeLabel, bookingRange, shiftCalendarDate } from './calendarModel'
+import type { CalendarRange } from './calendarModel'
 import { Select } from './Select'
 import { customerColorStyle } from './customerColors'
 import { Messages, Settings } from './Operations'
@@ -272,7 +273,7 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
   const [overviewDate, setOverviewDate] = useState(today)
   const [view, setView] = useState<'List' | 'Calendar'>('Calendar'),
     [date, setDate] = useState(today),
-    [range, setRange] = useState<'Day' | 'Week'>('Week'),
+    [range, setRange] = useState<CalendarRange>('Month'),
     [status, setStatus] = useState('All statuses'),
     [customerType, setCustomerType] = useState('All customers'),
     [tableSearch, setTableSearch] = useState(''),
@@ -406,8 +407,12 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
       (region === 'All regions' || s.region === region) &&
       (staffFilter === 'All staff' || s.id === staffFilter),
   )
-  const rangeStart = range === 'Week' ? startOfWeek(date) : date
-  const rangeEnd = addDays(rangeStart, range === 'Week' ? 6 : 0)
+  const { start: rangeStart, end: rangeEnd } = bookingRange(date, range)
+  const rangeLabel =
+    range === 'Month'
+      ? dayLabel(date, { month: 'long', year: 'numeric' })
+      : calendarRangeLabel(rangeStart, rangeEnd)
+  const moveRange = (direction: -1 | 1) => setDate(shiftCalendarDate(date, range, direction))
   function openImportedBooking(booking: ImportedBooking) {
     setDetail(null)
     setImportedDetail(booking)
@@ -481,13 +486,9 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
   function updateBooking(id: string, patch: Partial<Booking>) {
     const b = store.bookings.find((x) => x.id === id)!
     const changed = { ...b, ...patch }
-    if (
+    const hasOverlap =
       changed.status !== 'Cancelled' &&
       store.bookings.some((x) => x.id !== id && overlaps(changed, x))
-    ) {
-      setToast('Cannot save: assigned staff already have a booking at this time.')
-      return
-    }
     const start = Number(changed.time.slice(0, 2)) * 60 + Number(changed.time.slice(3))
     if (start < 420 || start + changed.duration > 1200) {
       setToast('Choose a service time between 07:00 and 20:00.')
@@ -514,7 +515,7 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
         ...s.activities,
       ],
     }))
-    setToast('Booking updated')
+    setToast(hasOverlap ? 'Booking updated · overlaps another booking' : 'Booking updated')
   }
   function saveNotes(kind: 'customer' | 'vehicle', id: string, text: string) {
     const cId = kind === 'customer' ? id : vehicle(id).customerId
@@ -1175,20 +1176,20 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                       <button
                         className="icon-btn"
                         aria-label="Previous date range"
-                        onClick={() => setDate(addDays(date, range === 'Week' ? -7 : -1))}
+                        onClick={() => moveRange(-1)}
                       >
                         <ChevronLeft size={16} />
                       </button>
                       <DatePicker
                         value={date}
                         today={today}
-                        label={calendarRangeLabel(rangeStart, rangeEnd)}
+                        label={rangeLabel}
                         onChange={setDate}
                       />
                       <button
                         className="icon-btn"
                         aria-label="Next date range"
-                        onClick={() => setDate(addDays(date, range === 'Week' ? 7 : 1))}
+                        onClick={() => moveRange(1)}
                       >
                         <ChevronRight size={16} />
                       </button>
@@ -1204,8 +1205,9 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                       <Select
                         aria-label="Date range"
                         value={range}
-                        onChange={(e) => setRange(e.target.value as 'Day' | 'Week')}
+                        onChange={(e) => setRange(e.target.value as CalendarRange)}
                       >
+                        <option>Month</option>
                         <option>Week</option>
                         <option>Day</option>
                       </Select>
@@ -1226,8 +1228,7 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                 <>
                   <div className="unified-booking-context">
                     <span>
-                      <strong>{visibleBookings.length}</strong> bookings ·{' '}
-                      {range === 'Week' ? 'Week' : 'Day'} · Europe/Zurich
+                      <strong>{visibleBookings.length}</strong> bookings · {range} · Europe/Zurich
                     </span>
 
                     {!cloud && <span className="demo-label">Fictional demo bookings</span>}
@@ -1281,10 +1282,10 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                       entries={visibleBookings}
                       grouped
                       rangeNavigation={{
-                        label: calendarRangeLabel(rangeStart, rangeEnd),
-                        unit: range === 'Week' ? 'week' : 'day',
-                        onPrevious: () => setDate(addDays(date, range === 'Week' ? -7 : -1)),
-                        onNext: () => setDate(addDays(date, range === 'Week' ? 7 : 1)),
+                        label: rangeLabel,
+                        unit: range.toLowerCase(),
+                        onPrevious: () => moveRange(-1),
+                        onNext: () => moveRange(1),
                       }}
                       today={today}
                       store={store}
@@ -1307,11 +1308,7 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                       date={date}
                       start={rangeStart}
                       range={range}
-                      canCreate={
-                        (!cloud || cloud.role !== 'viewer') &&
-                        !!store.settings.services.length &&
-                        !!store.vehicles.length
-                      }
+                      canCreate={(!cloud || cloud.role !== 'viewer') && !!store.vehicles.length}
                       onOpen={(id) => {
                         const entry = visibleBookings.find((b) => b.id === id)
                         if (entry?.imported) openImportedBooking(entry.imported)
@@ -1322,12 +1319,7 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                         setRange('Day')
                       }}
                       onCreate={(context) => {
-                        if (
-                          !cloud ||
-                          (cloud.role !== 'viewer' &&
-                            store.settings.services.length &&
-                            store.vehicles.length)
-                        ) {
+                        if (!cloud || (cloud.role !== 'viewer' && store.vehicles.length)) {
                           setBookingStart(context)
                           setNewBooking(true)
                         }
@@ -1882,7 +1874,7 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                                 name="size"
                                 label="Vehicle size"
                                 initial={v.size}
-                                options={['', 'Compact', 'Sedan', 'SUV']}
+                                options={['', 'Compact', 'Sedan', 'SUV', 'Custom']}
                               />
                             </label>
                             <label className="field">
@@ -2022,7 +2014,7 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
         )}
         {newBooking && (
           <Dialog wide title="New booking" onClose={() => setNewBooking(false)}>
-            {store.settings.services.length ? (
+            {store.vehicles.length ? (
               <NewBooking
                 store={store}
                 initial={bookingStart}
@@ -2059,16 +2051,16 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
               />
             ) : (
               <div className="booking-form">
-                <h2>Add a service first</h2>
-                <p>Care packages and tariffs are required to calculate a booking.</p>
+                <h2>Add a vehicle or item first</h2>
+                <p>Choose its customer and add the vehicle, camper or item to book.</p>
                 <button
                   className="btn"
                   onClick={() => {
                     setNewBooking(false)
-                    navigate('Settings')
+                    navigate('Customers')
                   }}
                 >
-                  Open services & pricing
+                  Open customers
                 </button>
               </div>
             )}
@@ -2257,7 +2249,8 @@ function BookingDetail({
     [date, setDate] = useState(b.date),
     [time, setTime] = useState(b.time),
     [arrivalWindow, setArrivalWindow] = useState(b.arrivalWindow ?? 30),
-    [assigned, setAssigned] = useState(b.staffIds)
+    [assigned, setAssigned] = useState(b.staffIds),
+    [agreedPrice, setAgreedPrice] = useState(String(b.price))
   return (
     <div className="booking-detail">
       <div className="detail-hero">
@@ -2379,6 +2372,16 @@ function BookingDetail({
                 </label>
               ))}
           </fieldset>
+          {b.status !== 'Cancelled' &&
+            store.bookings.some(
+              (other) =>
+                other.id !== b.id && overlaps({ ...b, date, time, staffIds: assigned }, other),
+            ) && (
+              <p className="booking-overlap-note" role="note">
+                This time overlaps another booking for the assigned team. You can still save this
+                schedule.
+              </p>
+            )}
           <button className="btn primary" disabled={!assigned.length}>
             Save schedule
           </button>
@@ -2453,6 +2456,40 @@ function BookingDetail({
           {b.paid ? 'Mark unpaid' : 'Mark paid'}
         </button>
       </div>
+      <details className="detail-section">
+        <summary>Edit agreed price</summary>
+        <form
+          className="settings-section"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const price = Number(agreedPrice)
+            if (agreedPrice.trim() && Number.isFinite(price) && price >= 0) onUpdate({ price })
+          }}
+        >
+          <label className="field">
+            Agreed price · CHF
+            <input
+              required
+              type="number"
+              min="0"
+              step="0.01"
+              value={agreedPrice}
+              onChange={(e) => setAgreedPrice(e.target.value)}
+            />
+          </label>
+          <button
+            className="btn primary"
+            disabled={
+              !agreedPrice.trim() ||
+              !Number.isFinite(Number(agreedPrice)) ||
+              Number(agreedPrice) < 0 ||
+              Number(agreedPrice) === b.price
+            }
+          >
+            Save price
+          </button>
+        </form>
+      </details>
       <div className="detail-section">
         <label className="field" htmlFor="booking-notes">
           Booking notes
@@ -2516,22 +2553,12 @@ function NewBooking({
               Number(initial.time.slice(0, 2)) * 60 +
                 Number(initial.time.slice(3)) +
                 service.duration <=
-                1200 &&
-              (!initial.staffId ||
-                !store.bookings.some((b) =>
-                  overlaps(
-                    {
-                      date: initial.date,
-                      time: initial.time,
-                      duration: service.duration,
-                      staffIds: [initial.staffId!],
-                    },
-                    b,
-                  ),
-                )),
+              1200,
           )
         : undefined
-      )?.name ?? services[0].name,
+      )?.name ??
+        services[0]?.name ??
+        CUSTOM_SERVICE,
     ),
     [date, setDate] = useState(initial?.date ?? today),
     [time, setTime] = useState(initial?.time ?? '09:00'),
@@ -2543,11 +2570,22 @@ function NewBooking({
     [address, setAddress] = useState(initialCustomer.address),
     [notes, setNotes] = useState(''),
     [error, setError] = useState(''),
-    [staffName, setStaffName] = useState('')
+    [staffName, setStaffName] = useState(''),
+    [price, setPrice] = useState(''),
+    [duration, setDuration] = useState('60')
   const c = store.customers.find((c) => c.id === customerId)!,
     size = store.vehicles.find((v) => v.id === vehicleId)?.size ?? '',
-    availableServices = services.filter((s) => serviceFits(s, c.region, size)),
+    availableServices = [
+      ...services.filter((s) => s.name !== CUSTOM_SERVICE && serviceFits(s, c.region, size)),
+      customService,
+    ],
     s = availableServices.find((s) => s.name === service) ?? availableServices[0]
+  const custom = s?.name === CUSTOM_SERVICE
+  const bookingDuration = custom ? Number(duration) : (s?.duration ?? 0)
+  useEffect(() => {
+    setPrice(s?.name === CUSTOM_SERVICE ? '' : String(s ? tariff(s, size) : ''))
+    setDuration(String(s?.duration ?? 60))
+  }, [vehicleId, s?.name])
   useEffect(() => {
     if (s && service !== s.name) setService(s.name)
   }, [s?.name, service])
@@ -2557,19 +2595,32 @@ function NewBooking({
       setError('No matching package. Check the vehicle size and service region.')
       return
     }
+    if (!price.trim() || !Number.isFinite(Number(price)) || Number(price) < 0) {
+      setError('Enter an agreed price of CHF 0 or more.')
+      return
+    }
+    if (!Number.isInteger(bookingDuration) || bookingDuration < 1 || bookingDuration > 480) {
+      setError('Enter a duration between 1 and 480 minutes.')
+      return
+    }
     if (c.region === 'Unassigned' || !store.settings.regions[c.region].enabled) {
       setError('This region is disabled. Enable it in Settings.')
       return
     }
     if (
       live &&
+      !custom &&
       (!store.vehicles.find((v) => v.id === vehicleId)?.size ||
         s.tariffs[store.vehicles.find((v) => v.id === vehicleId)!.size] == null)
     ) {
       setError('Set the vehicle size and service tariff before booking.')
       return
     }
-    if (live && store.vehicles.find((v) => v.id === vehicleId)?.notes.startsWith('[Size review]')) {
+    if (
+      live &&
+      !custom &&
+      store.vehicles.find((v) => v.id === vehicleId)?.notes.startsWith('[Size review]')
+    ) {
       setError('Confirm the vehicle size in its profile before booking.')
       return
     }
@@ -2589,7 +2640,7 @@ function NewBooking({
       setError('Assign at least one team member.')
       return
     }
-    if (mins + s.duration > 20 * 60) {
+    if (mins + bookingDuration > 20 * 60) {
       setError('Please choose a time that finishes by 20:00.')
       return
     }
@@ -2601,19 +2652,15 @@ function NewBooking({
       vehicleId,
       date,
       time,
-      duration: s.duration,
+      duration: bookingDuration,
       service: s.name,
-      price: tariff(s, store.vehicles.find((v) => v.id === vehicleId)!.size),
+      price: Number(price),
       arrivalWindow: 30,
       staffIds: assigned,
       status: 'Confirmed',
       paid: false,
       address: address.trim(),
       notes,
-    }
-    if (store.bookings.some((existing) => overlaps(b, existing))) {
-      setError('A team member already has a booking at this time. Choose another time or team.')
-      return
     }
     onCreate(b)
   }
@@ -2656,7 +2703,7 @@ function NewBooking({
           </Select>
         </label>
         <label className="field">
-          Vehicle
+          Vehicle / item
           <Select
             aria-label="Vehicle"
             value={vehicleId}
@@ -2676,10 +2723,39 @@ function NewBooking({
           <Select aria-label="Service" value={service} onChange={(e) => setService(e.target.value)}>
             {availableServices.map((s) => (
               <option key={s.name} value={s.name}>
-                {size ? s.name.split(' · ')[0] : s.name.replace(' · L+', ' · XL')}
+                {s.name === CUSTOM_SERVICE
+                  ? 'Custom · set your own price'
+                  : size
+                    ? s.name.split(' · ')[0]
+                    : s.name.replace(' · L+', ' · XL')}
               </option>
             ))}
           </Select>
+        </label>
+        <label className="field">
+          Agreed price · CHF
+          <input
+            required
+            type="number"
+            min="0"
+            step="0.01"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            placeholder={custom ? 'Enter custom price' : 'Package price'}
+          />
+        </label>
+        <label className="field">
+          Duration · minutes
+          <input
+            required
+            type="number"
+            min="1"
+            max="480"
+            step="1"
+            readOnly={!custom}
+            value={custom ? duration : String(s?.duration ?? '')}
+            onChange={(e) => setDuration(e.target.value)}
+          />
         </label>
         <label className="field">
           Date
@@ -2793,6 +2869,15 @@ function NewBooking({
           />
         </label>
       </div>
+      {assigned.length > 0 &&
+        store.bookings.some((existing) =>
+          overlaps({ date, time, duration: bookingDuration, staffIds: assigned }, existing),
+        ) && (
+          <p className="booking-overlap-note" role="note">
+            This time overlaps another booking for the assigned team. You can still create this
+            booking.
+          </p>
+        )}
       {error && (
         <p role="alert" className="form-error">
           {error}
@@ -2801,13 +2886,11 @@ function NewBooking({
       <div className="form-actions">
         <span>
           <Clock3 size={14} />
-          {s?.duration ?? '—'} min <span>·</span>{' '}
+          {bookingDuration || '—'} min <span>·</span>{' '}
           <strong>
-            {!s
-              ? 'No matching package'
-              : live && !store.vehicles.find((v) => v.id === vehicleId)?.size
-                ? 'Set vehicle size first'
-                : money(tariff(s, store.vehicles.find((v) => v.id === vehicleId)!.size))}
+            {price.trim() && Number.isFinite(Number(price))
+              ? money(Number(price))
+              : 'Enter a price'}
           </strong>
         </span>
         <button className="btn primary" type="submit" disabled={!s}>
@@ -2909,7 +2992,7 @@ function CreateCustomer({ onCreate }: { onCreate: (c: Customer, v: Vehicle) => v
             name="size"
             label="Vehicle size"
             initial=""
-            options={['', 'Compact', 'Sedan', 'SUV']}
+            options={['', 'Compact', 'Sedan', 'SUV', 'Custom']}
           />
         </label>
         <label className="field full">

@@ -555,7 +555,8 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
                 <Info size={16} aria-hidden="true" />
                 <p>
                   <strong>{number(pastOpen)} past bookings still have an open status.</strong> They
-                  count as bookings, but not completed revenue. Review their status in Bookings.
+                  count as bookings, but not completed revenue yet. Automatic completion runs every
+                  5 minutes after the scheduled end time.
                 </p>
               </div>
             )}
@@ -749,7 +750,7 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
                         facts={report.done}
                         previousFacts={previous.done}
                         rows={packageRows}
-                        cols={['S', 'M', 'L+', 'Unknown']}
+                        cols={['S', 'M', 'L+', 'Custom', 'Unknown']}
                         rowKey={packageLabel}
                         colKey={(f) => vehicleSize(f.size)}
                       />

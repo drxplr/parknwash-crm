@@ -1,8 +1,25 @@
 import { describe, expect, it } from 'vitest'
-import { startOfWeek, calendarRangeLabel, layoutBookings } from './calendarModel'
+import {
+  startOfWeek,
+  calendarRangeLabel,
+  layoutBookings,
+  bookingRange,
+  shiftCalendarDate,
+  monthGridDays,
+} from './calendarModel'
 import { seed } from './model'
 
 describe('calendar navigation', () => {
+  it('covers the entire month, including leap day, without jumping over short months', () => {
+    expect(bookingRange('2024-02-15', 'Month')).toEqual({ start: '2024-02-01', end: '2024-02-29' })
+    expect(bookingRange('2026-11-15', 'Month')).toEqual({ start: '2026-11-01', end: '2026-11-30' })
+    expect(shiftCalendarDate('2026-01-31', 'Month', 1)).toBe('2026-02-01')
+    expect(shiftCalendarDate('2026-01-31', 'Month', -1)).toBe('2025-12-01')
+    const days = monthGridDays('2026-11-15')
+    expect(days[0]).toBe('2026-10-26')
+    expect(days.at(-1)).toBe('2026-12-06')
+    expect(days.filter((day) => day.startsWith('2026-11'))).toHaveLength(30)
+  })
   it('starts weeks on Monday, including Sunday and year boundaries', () => {
     expect(startOfWeek('2026-11-09')).toBe('2026-11-09')
     expect(startOfWeek('2026-11-15')).toBe('2026-11-09')

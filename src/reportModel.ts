@@ -127,6 +127,7 @@ export function vehicleSize(size: string | null) {
   if (s && ['s', 'compact'].includes(s)) return 'S'
   if (s && ['m', 'sedan', 'estate'].includes(s)) return 'M'
   if (s && ['l+', 'xl', 'suv'].includes(s)) return 'L+'
+  if (s === 'custom') return 'Custom'
   return 'Unknown'
 }
 const aliases: [RegExp, string][] = [

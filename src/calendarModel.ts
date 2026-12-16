@@ -1,6 +1,31 @@
 import { addDays, dayLabel } from './model'
 import type { Booking } from './model'
 export const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+export type CalendarRange = 'Day' | 'Week' | 'Month'
+export function bookingRange(date: string, range: CalendarRange) {
+  if (range === 'Day') return { start: date, end: date }
+  if (range === 'Week') {
+    const start = startOfWeek(date)
+    return { start, end: addDays(start, 6) }
+  }
+  const start = date.slice(0, 7) + '-01'
+  const next = new Date(start + 'T12:00:00Z')
+  next.setUTCMonth(next.getUTCMonth() + 1)
+  return { start, end: addDays(next.toISOString().slice(0, 10), -1) }
+}
+export function shiftCalendarDate(date: string, range: CalendarRange, direction: -1 | 1) {
+  if (range !== 'Month') return addDays(date, direction * (range === 'Week' ? 7 : 1))
+  const next = new Date(date.slice(0, 7) + '-01T12:00:00Z')
+  next.setUTCMonth(next.getUTCMonth() + direction)
+  return next.toISOString().slice(0, 10)
+}
+export function monthGridDays(date: string) {
+  const bounds = bookingRange(date, 'Month')
+  const start = startOfWeek(bounds.start)
+  const end = addDays(startOfWeek(bounds.end), 6)
+  const count = (Date.parse(end) - Date.parse(start)) / 86400000 + 1
+  return Array.from({ length: count }, (_, i) => addDays(start, i))
+}
 export function startOfWeek(date: string) {
   const weekday = new Date(`${date}T12:00:00Z`).getUTCDay()
   return addDays(date, -((weekday + 6) % 7))
