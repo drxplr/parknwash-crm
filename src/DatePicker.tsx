@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { addDays, dayLabel } from './model'
 import { startOfWeek } from './calendarModel'
 
@@ -80,6 +80,7 @@ export function DatePicker({
       >
         <CalendarDays size={16} />
         <span>{label}</span>
+        <ChevronDown size={12} aria-hidden="true" />
       </button>
       {open && (
         <div className="date-popover" role="dialog" aria-label="Choose calendar date">

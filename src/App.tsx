@@ -5,6 +5,7 @@ import { WorkTimeEditor, WorkTimeSummary } from './WorkTime'
 import type { WorkTimeSave } from './workTimeModel'
 import { BookingCustomerSearch } from './BookingCustomerSearch'
 import './Overview.css'
+import { OverviewAgenda } from './OverviewAgenda'
 import './NewBooking.css'
 import { WasherWorkspace } from './WasherWorkspace'
 import { canAssignWash } from './teamRoles'
@@ -861,7 +862,7 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                 <section className="card overview-main" aria-label="Schedule overview">
                   <section className="overview-week" aria-label="Week overview">
                     <header className="overview-week-heading">
-                      <div>
+                      <div className="overview-week-title">
                         <h2>
                           Schedule{' '}
                           <span className="count-pill" title="Bookings this week">
@@ -911,9 +912,17 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                             <span>{dayLabel(day, { weekday: 'short' })}</span>
                             <strong>{dayLabel(day, { day: 'numeric' })}</strong>
                             <small>
-                              {items.length
-                                ? `${items.length} ${items.length === 1 ? 'booking' : 'bookings'}`
-                                : '—'}
+                              {items.length ? (
+                                <>
+                                  {items.length}
+                                  <span className="overview-booking-unit">
+                                    {' '}
+                                    {items.length === 1 ? 'booking' : 'bookings'}
+                                  </span>
+                                </>
+                              ) : (
+                                '—'
+                              )}
                             </small>
                           </button>
                         )
@@ -941,14 +950,11 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                       </button>
                     </div>
                     {overviewBookings.length ? (
-                      <UnifiedBookingList
+                      <OverviewAgenda
                         entries={overviewBookings}
-                        chronological
                         store={store}
-                        today={today}
                         onOpenLive={(id) => setDetail({ kind: 'booking', id })}
                         onOpenImported={openImportedBooking}
-                        onCustomer={openCustomer}
                       />
                     ) : (
                       <div className="overview-empty">
