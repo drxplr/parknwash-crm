@@ -295,7 +295,17 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
   }
   function setStore(update: Store | ((previous: Store) => Store)) {
     if (busy.current) return
-    const next = typeof update === 'function' ? update(store) : update
+    const proposed = typeof update === 'function' ? update(store) : update
+    // Temporary bookkeeping default; paid stays editable independently afterward.
+    const next = {
+      ...proposed,
+      bookings: proposed.bookings.map((b) =>
+        b.status === 'Completed' &&
+        store.bookings.find((old) => old.id === b.id)?.status !== 'Completed'
+          ? { ...b, paid: true }
+          : b,
+      ),
+    }
     if (!cloud) {
       const completed = next.bookings.filter(
         (b) =>
