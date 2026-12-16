@@ -64,6 +64,7 @@ export interface Staff {
 export interface Booking {
   id: string
   vehicleId: string
+  region?: Region
   date: string
   time: string
   duration: number

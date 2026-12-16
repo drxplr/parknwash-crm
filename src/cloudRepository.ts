@@ -131,6 +131,7 @@ export function snapshotToStore(s: Snapshot): Store {
       })),
     bookings: s.bookings.map((b) => ({
       id: str(b, 'id'),
+      region: region(b.region_id),
       vehicleId: str(b, 'vehicle_id'),
       ...localParts(str(b, 'starts_at')),
       duration: Math.round(
@@ -349,16 +350,17 @@ export function storeChanges(base: Snapshot, before: Store, after: Store): Chang
     const v = after.vehicles.find((v) => v.id === b.vehicleId)!,
       c = after.customers.find((c) => c.id === v.customerId)!
     const svc = after.settings.services.find((s) => s.name === b.service)
+    const bookingRegion = b.region ?? c.region
     const serviceId =
       b.service === CUSTOM_SERVICE
         ? null
         : (svc?.id ?? base.services.find((s) => s.name === b.service)?.id)
-    if (serviceId === undefined || !regionId(c.region))
+    if (serviceId === undefined || !regionId(bookingRegion))
       throw new Error('Set a valid region and service before booking.')
     const start = swissInstant(b.date, b.time)
     // Remove old assignments first: a region change must not retain the old team.
     const regionChanged =
-      !!old && base.bookings.find((row) => row.id === old.id)?.region_id !== regionId(c.region)
+      !!old && base.bookings.find((row) => row.id === old.id)?.region_id !== regionId(bookingRegion)
     for (const id of old?.staffIds ?? [])
       if (regionChanged || !b.staffIds.includes(id))
         put('crm_booking_staff', { booking_id: b.id, staff_id: id }, 'delete')
@@ -366,7 +368,7 @@ export function storeChanges(base: Snapshot, before: Store, after: Store): Chang
       id: b.id,
       vehicle_id: b.vehicleId,
       service_id: serviceId,
-      region_id: regionId(c.region),
+      region_id: regionId(bookingRegion),
       starts_at: new Date(start).toISOString(),
       ends_at: new Date(start + b.duration * 60000).toISOString(),
       arrival_window_minutes: b.arrivalWindow ?? 30,

@@ -9,9 +9,10 @@ import './MonthCalendar.css'
 import { customerColorStyle } from './customerColors'
 import { bookingBucket } from './bookingEntries'
 import type { BookingEntry } from './bookingEntries'
-import type { Store } from './model'
+import type { Region, Store } from './model'
 export type BookingStart = {
   date: string
+  region?: Region
   time: string
   staffId?: string
   customerId?: string

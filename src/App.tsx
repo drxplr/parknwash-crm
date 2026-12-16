@@ -5,6 +5,7 @@ import { WorkTimeEditor, WorkTimeSummary } from './WorkTime'
 import type { WorkTimeSave } from './workTimeModel'
 import { BookingCustomerSearch } from './BookingCustomerSearch'
 import './Overview.css'
+import './NewBooking.css'
 import { WasherWorkspace } from './WasherWorkspace'
 import { canAssignWash } from './teamRoles'
 import { RegionBadge } from './RegionBadge'
@@ -22,7 +23,7 @@ import type { CalendarRange } from './calendarModel'
 import { Select } from './Select'
 import { customerColorStyle } from './customerColors'
 import { Messages, Settings } from './Operations'
-import { buildBookingEntries, entryStatusMatches } from './bookingEntries'
+import { buildBookingEntries, entryStatusMatches, overviewWeekEntries } from './bookingEntries'
 import { UnifiedBookingList, ImportedVisitDetails } from './UnifiedBookings'
 import type { WhatsAppTestApi } from './WhatsAppTest'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -379,24 +380,24 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
   const vehicle = (id: string) => store.vehicles.find((v) => v.id === id)!
   const owner = (b: Booking) => customer(vehicle(b.vehicleId).customerId)
   const inRegion = (c: Customer) => region === 'All regions' || c.region === region
-  const filtered = store.bookings.filter(
-    (b) => inRegion(owner(b)) && (staffFilter === 'All staff' || b.staffIds.includes(staffFilter)),
-  )
-  const overviewBookings = filtered
-    .filter((b) => b.date === overviewDate && b.status !== 'Cancelled')
-    .sort((a, b) => a.time.localeCompare(b.time))
-  const pending = overviewBookings.filter((b) => b.status === 'Pending')
+  const allBookingEntries = buildBookingEntries(store)
   const overviewWeekStart = startOfWeek(overviewDate)
   const overviewWeekEnd = addDays(overviewWeekStart, 6)
-  const overviewWeekBookings = filtered.filter(
-    (b) => b.date >= overviewWeekStart && b.date <= overviewWeekEnd && b.status !== 'Cancelled',
+  const overviewWeekBookings = overviewWeekEntries(
+    allBookingEntries,
+    overviewWeekStart,
+    overviewWeekEnd,
+    region,
+    staffFilter,
   )
+  const overviewBookings = overviewWeekBookings.filter((b) => b.date === overviewDate)
+  const pending = overviewBookings.flatMap((b) => (b.live?.status === 'Pending' ? [b.live] : []))
   const nextOverviewBookings = overviewWeekBookings
     .filter(
       (b) =>
         b.date > overviewDate &&
-        b.date >= today &&
-        !['Completed', 'In progress'].includes(b.status),
+        (overviewWeekEnd < today ||
+          (b.date >= today && !['Completed', 'In progress'].includes(b.status))),
     )
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
     .slice(0, 3)
@@ -419,7 +420,6 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
     setDetail(null)
     setImportedDetail(booking)
   }
-  const allBookingEntries = buildBookingEntries(store)
   const visibleBookings = allBookingEntries
     .filter(
       (b) =>
@@ -565,85 +565,6 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
     }))
     setToast('Note added to history')
   }
-  const bookingRows = (items: Booking[], showDate = false) => (
-    <div className="table-scroll">
-      <table className="bookings-table">
-        <thead>
-          <tr>
-            <th>{showDate ? 'Date & time' : 'Time'}</th>
-            <th>Customer / vehicle</th>
-            <th>Service</th>
-            <th>Team</th>
-            <th>Status</th>
-            <th className="align-right">Amount</th>
-            <th aria-label="Open details" />
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((b) => (
-            <tr key={b.id} onClick={() => setDetail({ kind: 'booking', id: b.id })}>
-              <td>
-                <strong>{b.time}</strong>
-                <span className="sub">{showDate ? dayLabel(b.date) : `${b.duration} min`}</span>
-              </td>
-              <td>
-                <button
-                  className="cell-link"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    openCustomer(owner(b).id)
-                  }}
-                >
-                  <span className="client-dot" style={customerColorStyle(owner(b))} />
-                  {owner(b).name}
-                  {owner(b).type === 'Business' && <Building2 size={12} />}
-                </button>
-                <span className="sub">
-                  {vehicle(b.vehicleId).model}{' '}
-                  <span className="text-faint">· {vehicle(b.vehicleId).plate}</span>
-                </span>
-              </td>
-              <td>
-                {b.service.split(' · ')[0]}
-                <span className="sub">
-                  <RegionBadge region={owner(b).region} />
-                </span>
-              </td>
-              <td>
-                <div className="avatar-stack">
-                  {b.staffIds.map((id) => (
-                    <span title={staff.find((s) => s.id === id)?.name} key={id}>
-                      <Avatar small name={staff.find((s) => s.id === id)!.name} />
-                    </span>
-                  ))}
-                </div>
-              </td>
-              <td>
-                <Badge status={b.status} />
-              </td>
-              <td className="align-right amount">
-                {money(b.price)}
-                <span className="sub">
-                  <PaymentBadge label={b.paid ? 'Paid' : 'Unpaid'} />
-                </span>
-              </td>
-              <td>
-                <button className="row-arrow" aria-label={`Open booking ${b.id}`}>
-                  <ChevronRight size={16} />
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {!items.length && (
-        <Empty
-          title="No bookings in this view"
-          text="Choose another date or create a new booking."
-        />
-      )}
-    </div>
-  )
   return (
     <>
       {saving && (
@@ -900,6 +821,7 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
 
                             setBookingStart({
                               date: page === 'Overview' ? overviewDate : date,
+                              region: region === 'All regions' ? undefined : region,
                               time: '09:00',
                               staffId: staffFilter === 'All staff' ? undefined : staffFilter,
                             })
@@ -1004,7 +926,15 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                       </button>
                     </div>
                     {overviewBookings.length ? (
-                      bookingRows(overviewBookings)
+                      <UnifiedBookingList
+                        entries={overviewBookings}
+                        chronological
+                        store={store}
+                        today={today}
+                        onOpenLive={(id) => setDetail({ kind: 'booking', id })}
+                        onOpenImported={openImportedBooking}
+                        onCustomer={openCustomer}
+                      />
                     ) : (
                       <div className="overview-empty">
                         <h3>
@@ -1014,7 +944,9 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                           {region !== 'All regions' || staffFilter !== 'All staff'
                             ? 'No appointments match the current filters.'
                             : nextOverviewBookings.length
-                              ? 'Coming up later this week'
+                              ? overviewWeekEnd < today
+                                ? 'Other bookings this week'
+                                : 'Coming up later this week'
                               : 'Select another day above or open the calendar.'}
                         </p>
                         {nextOverviewBookings.length > 0 && (
@@ -1022,16 +954,19 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                             {nextOverviewBookings.map((b) => (
                               <button
                                 key={b.id}
-                                onClick={() => setDetail({ kind: 'booking', id: b.id })}
+                                onClick={() => {
+                                  if (b.live) setDetail({ kind: 'booking', id: b.live.id })
+                                  else if (b.imported) openImportedBooking(b.imported)
+                                }}
                               >
                                 <span>
                                   <time>
                                     {dayLabel(b.date, { weekday: 'short', day: 'numeric' })} ·{' '}
                                     {b.time}
                                   </time>
-                                  <strong>{owner(b).name}</strong>
+                                  <strong>{b.customer.name}</strong>
                                   <small>
-                                    {vehicle(b.vehicleId).model} · {b.service.split(' · ')[0]}
+                                    {b.vehicleLabel} · {b.service.split(' · ')[0]}
                                   </small>
                                 </span>
                                 <ChevronRight size={14} aria-hidden="true" />
@@ -1045,8 +980,13 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                       <div className="table-footer">
                         <span>{overviewBookings.length} bookings</span>
                         <span>
-                          {(overviewBookings.reduce((n, b) => n + b.duration, 0) / 60).toFixed(1)}{' '}
-                          service hours
+                          {(
+                            overviewBookings.reduce(
+                              (n, b) => n + (b.durationKnown ? b.duration : 0),
+                              0,
+                            ) / 60
+                          ).toFixed(1)}{' '}
+                          known service hours
                         </span>
                       </div>
                     )}
@@ -1074,18 +1014,44 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                       </div>
                       <div>
                         <dt>Scheduled</dt>
-                        <dd>{money(overviewBookings.reduce((n, b) => n + b.price, 0))}</dd>
+                        <dd>
+                          {money(
+                            overviewBookings.reduce(
+                              (n, b) => n + (b.currency === 'CHF' ? (b.price ?? 0) : 0),
+                              0,
+                            ),
+                          )}
+                        </dd>
                       </div>
                       <div>
                         <dt>Collected</dt>
                         <dd>
                           {money(
-                            overviewBookings.filter((b) => b.paid).reduce((n, b) => n + b.price, 0),
+                            overviewBookings.reduce(
+                              (n, b) =>
+                                n +
+                                (b.currency === 'CHF'
+                                  ? b.live
+                                    ? b.live.paid
+                                      ? b.live.price
+                                      : 0
+                                    : (b.imported?.amountPaid ?? 0)
+                                  : 0),
+                              0,
+                            ),
                           )}
                         </dd>
                       </div>
                     </dl>
-                    <WorkTimeSummary bookings={overviewBookings} store={store} />
+                    <WorkTimeSummary
+                      bookings={overviewBookings.map((b) => ({
+                        id: b.live?.id ?? b.id,
+                        duration: b.durationKnown ? b.duration : 0,
+                        staffIds: b.staffIds,
+                        status: b.status,
+                      }))}
+                      store={store}
+                    />
                   </section>
                   {pending.length > 0 && (
                     <section
@@ -1328,7 +1294,10 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                       }}
                       onCreate={(context) => {
                         if (!cloud || (cloud.role !== 'viewer' && store.vehicles.length)) {
-                          setBookingStart(context)
+                          setBookingStart({
+                            ...context,
+                            region: region === 'All regions' ? undefined : region,
+                          })
                           setNewBooking(true)
                         }
                       }}
@@ -2021,7 +1990,12 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
           </Dialog>
         )}
         {newBooking && (
-          <Dialog wide title="New booking" onClose={() => setNewBooking(false)}>
+          <Dialog
+            wide
+            className="booking-dialog"
+            title="New booking"
+            onClose={() => setNewBooking(false)}
+          >
             {store.vehicles.length ? (
               <NewBooking
                 store={store}
@@ -2297,6 +2271,7 @@ function BookingDetail({
           <MapPin size={16} />
           <span>
             Service location<strong>{b.address}</strong>
+            <RegionBadge region={b.region ?? c.region} />
           </span>
         </div>
       </div>
@@ -2362,7 +2337,7 @@ function BookingDetail({
           <fieldset className="staff-picker">
             <legend>Assigned team</legend>
             {staff
-              .filter((s) => s.region === c.region && canAssignWash(s))
+              .filter((s) => s.region === (b.region ?? c.region) && canAssignWash(s))
               .map((s) => (
                 <label key={s.id}>
                   <input
@@ -2450,7 +2425,7 @@ function BookingDetail({
             </div>
           ))}
         </div>
-        <p className="muted">Assigned team · {c.region}</p>
+        <p className="muted">Assigned team · {b.region ?? c.region}</p>
       </div>
       <div className="detail-section payment-row">
         <div>
@@ -2550,7 +2525,13 @@ function NewBooking({
         (!initial?.staffId || staff.find((s) => s.id === initial.staffId)?.region === c.region),
     ) ??
     store.customers[0]
+  const initialRegion =
+    initial?.region ??
+    staff.find((member) => member.id === initial?.staffId)?.region ??
+    initialCustomer.region
   const [customerId, setCustomerId] = useState(initialCustomer.id),
+    [bookingRegion, setBookingRegion] = useState<Region | 'Unassigned'>(initialRegion),
+    [regionTouched, setRegionTouched] = useState(!!initial?.region || !!initial?.staffId),
     [vehicleId, setVehicleId] = useState(
       requestedVehicle?.id ?? store.vehicles.find((v) => v.customerId === initialCustomer.id)!.id,
     ),
@@ -2571,7 +2552,10 @@ function NewBooking({
     [date, setDate] = useState(initial?.date ?? today),
     [time, setTime] = useState(initial?.time ?? '09:00'),
     [assigned, setAssigned] = useState<string[]>(
-      initial?.staffId && staff.some((s) => s.id === initial.staffId && canAssignWash(s))
+      initial?.staffId &&
+        staff.some(
+          (s) => s.id === initial.staffId && canAssignWash(s) && s.region === initialRegion,
+        )
         ? [initial.staffId]
         : [],
     ),
@@ -2584,10 +2568,15 @@ function NewBooking({
   const c = store.customers.find((c) => c.id === customerId)!,
     size = store.vehicles.find((v) => v.id === vehicleId)?.size ?? '',
     availableServices = [
-      ...services.filter((s) => s.name !== CUSTOM_SERVICE && serviceFits(s, c.region, size)),
+      ...services.filter((s) => s.name !== CUSTOM_SERVICE && serviceFits(s, bookingRegion, size)),
       customService,
     ],
-    s = availableServices.find((s) => s.name === service) ?? availableServices[0]
+    s =
+      availableServices.find((s) => s.name === service) ??
+      availableServices.find(
+        (candidate) => candidate.name.split(' · ')[0] === service.split(' · ')[0],
+      ) ??
+      availableServices[0]
   const custom = s?.name === CUSTOM_SERVICE
   const bookingDuration = custom ? Number(duration) : (s?.duration ?? 0)
   useEffect(() => {
@@ -2597,6 +2586,16 @@ function NewBooking({
   useEffect(() => {
     if (s && service !== s.name) setService(s.name)
   }, [s?.name, service])
+  function chooseCustomer(id: string, selectedVehicle?: string) {
+    const chosen = store.customers.find((customer) => customer.id === id)!
+    const nextRegion = regionTouched ? bookingRegion : chosen.region
+    setCustomerId(id)
+    setVehicleId(selectedVehicle ?? store.vehicles.find((vehicle) => vehicle.customerId === id)!.id)
+    setBookingRegion(nextRegion)
+    setAddress(chosen.region === nextRegion ? chosen.address : '')
+    setAssigned([])
+    setError('')
+  }
   function submit(e: FormEvent) {
     e.preventDefault()
     if (!s) {
@@ -2607,12 +2606,16 @@ function NewBooking({
       setError('Enter an agreed price of CHF 0 or more.')
       return
     }
+    if (!address.trim()) {
+      setError('Enter the service address for this booking.')
+      return
+    }
     if (!Number.isInteger(bookingDuration) || bookingDuration < 1 || bookingDuration > 480) {
       setError('Enter a duration between 1 and 480 minutes.')
       return
     }
-    if (c.region === 'Unassigned' || !store.settings.regions[c.region].enabled) {
-      setError('This region is disabled. Enable it in Settings.')
+    if (bookingRegion === 'Unassigned' || !store.settings.regions[bookingRegion].enabled) {
+      setError('Choose an active service region for this booking.')
       return
     }
     if (
@@ -2636,7 +2639,8 @@ function NewBooking({
       assigned.some(
         (id) =>
           !staff.some(
-            (member) => member.id === id && canAssignWash(member) && member.region === c.region,
+            (member) =>
+              member.id === id && canAssignWash(member) && member.region === bookingRegion,
           ),
       )
     ) {
@@ -2658,6 +2662,7 @@ function NewBooking({
     const b: Booking = {
       id,
       vehicleId,
+      region: bookingRegion,
       date,
       time,
       duration: bookingDuration,
@@ -2673,236 +2678,310 @@ function NewBooking({
     onCreate(b)
   }
   return (
-    <form className="booking-form" onSubmit={submit}>
-      <h2>New booking</h2>
-      <BookingCustomerSearch
-        store={store}
-        onSelect={(customerId, vehicleId) => {
-          const chosen = store.customers.find((c) => c.id === customerId)!
-          setCustomerId(customerId)
-          setVehicleId(vehicleId)
-          setAddress(chosen.address)
-          setAssigned([])
-          setError('')
-        }}
-      />
-      <div className="form-grid">
-        <label className="field">
-          Customer
-          <Select
-            aria-label="Customer"
-            value={customerId}
-            onChange={(e) => {
-              const c = store.customers.find((c) => c.id === e.target.value)!
-              setCustomerId(c.id)
-              setVehicleId(store.vehicles.find((v) => v.customerId === c.id)!.id)
-              setAddress(c.address)
-              setAssigned([])
-              setError('')
-            }}
-          >
-            {store.customers
-              .filter((c) => store.vehicles.some((v) => v.customerId === c.id))
-              .map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} · {c.region}
-                </option>
-              ))}
-          </Select>
-        </label>
-        <label className="field">
-          Vehicle / item
-          <Select
-            aria-label="Vehicle"
-            value={vehicleId}
-            onChange={(e) => setVehicleId(e.target.value)}
-          >
-            {store.vehicles
-              .filter((v) => v.customerId === customerId)
-              .map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.model} · {v.plate}
-                </option>
-              ))}
-          </Select>
-        </label>
-        <label className="field full">
-          Service
-          <Select aria-label="Service" value={service} onChange={(e) => setService(e.target.value)}>
-            {availableServices.map((s) => (
-              <option key={s.name} value={s.name}>
-                {s.name === CUSTOM_SERVICE
-                  ? 'Custom · set your own price'
-                  : size
-                    ? s.name.split(' · ')[0]
-                    : s.name.replace(' · L+', ' · XL')}
+    <form className="booking-form new-booking-form" onSubmit={submit}>
+      <section className="new-booking-section" aria-labelledby="booking-customer-heading">
+        <h3 id="booking-customer-heading">Customer & item</h3>
+        <BookingCustomerSearch store={store} onSelect={chooseCustomer} />
+        <div className="form-grid">
+          <label className="field">
+            Customer
+            <Select
+              aria-label="Customer"
+              value={customerId}
+              onChange={(e) => chooseCustomer(e.target.value)}
+            >
+              {store.customers
+                .filter((customer) =>
+                  store.vehicles.some((vehicle) => vehicle.customerId === customer.id),
+                )
+                .map((customer) => (
+                  <option key={customer.id} value={customer.id}>
+                    {customer.name}
+                  </option>
+                ))}
+            </Select>
+          </label>
+          <label className="field">
+            Vehicle / item
+            <Select
+              aria-label="Vehicle / item"
+              value={vehicleId}
+              onChange={(e) => setVehicleId(e.target.value)}
+            >
+              {store.vehicles
+                .filter((vehicle) => vehicle.customerId === customerId)
+                .map((vehicle) => (
+                  <option key={vehicle.id} value={vehicle.id}>
+                    {[vehicle.model, vehicle.plate].filter(Boolean).join(' · ')}
+                  </option>
+                ))}
+            </Select>
+          </label>
+        </div>
+      </section>
+      <section className="new-booking-section" aria-labelledby="booking-location-heading">
+        <h3 id="booking-location-heading">Location</h3>
+        <div className="form-grid booking-location-grid">
+          <label className="field">
+            Service region
+            <Select
+              aria-label="Service region"
+              value={bookingRegion}
+              onChange={(e) => {
+                setBookingRegion(e.target.value as Region)
+                setRegionTouched(true)
+                setAssigned([])
+                setAddress('')
+                setError('')
+              }}
+            >
+              <option value="Unassigned" disabled>
+                Choose region
               </option>
-            ))}
-          </Select>
-        </label>
-        <label className="field">
-          Agreed price · CHF
-          <input
-            required
-            type="number"
-            min="0"
-            step="0.01"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-            placeholder={custom ? 'Enter custom price' : 'Package price'}
-          />
-        </label>
-        <label className="field">
-          Duration · minutes
-          <input
-            required
-            type="number"
-            min="1"
-            max="480"
-            step="1"
-            readOnly={!custom}
-            value={custom ? duration : String(s?.duration ?? '')}
-            onChange={(e) => setDuration(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          Date
-          <input
-            required
-            type="date"
-            value={date}
-            min="2020-01-01"
-            max="2100-12-31"
-            onInput={(e) => setDate(e.currentTarget.value)}
-            onChange={(e) => setDate(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          Start time · Zurich
-          <input
-            required
-            type="time"
-            min="07:00"
-            max="19:00"
-            step="900"
-            value={time}
-            onInput={(e) => setTime(e.currentTarget.value)}
-            onChange={(e) => setTime(e.target.value)}
-          />
-        </label>
-        <fieldset className="staff-picker full">
-          <legend>Assign team · {c.region}</legend>
-          {!staff.some((member) => member.region === c.region && canAssignWash(member)) && (
-            <div className="booking-team-setup">
-              <strong>No team members in {c.region} yet</strong>
-              {canAddStaff && c.region !== 'Unassigned' ? (
-                <>
-                  <label className="field">
-                    Team member name
-                    <input
-                      value={staffName}
-                      onChange={(e) => setStaffName(e.target.value)}
-                      placeholder="Full name"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={!staffName.trim()}
-                    onClick={() => {
-                      const name = staffName.trim(),
-                        id = crypto.randomUUID()
-                      onAddStaff({
-                        id,
-                        name,
-                        region: c.region as Region,
-                        roles: ['washer'],
-                        active: true,
-                        initials: name
-                          .split(/\s+/)
-                          .slice(0, 2)
-                          .map((n) => n[0])
-                          .join(''),
-                      })
-                      setAssigned([id])
-                      setStaffName('')
-                    }}
-                  >
-                    Add & assign
-                  </button>
-                </>
-              ) : (
-                <p>Ask an administrator to add your team for this region.</p>
+              {(['Geneva', 'Ticino'] as const).map((region) => (
+                <option
+                  key={region}
+                  value={region}
+                  disabled={!store.settings.regions[region].enabled}
+                >
+                  {region}
+                  {!store.settings.regions[region].enabled ? ' · paused' : ''}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label className="field">
+            Service address
+            <input
+              list="booking-saved-addresses"
+              value={address}
+              required
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="Street, parking or meeting point"
+              autoComplete="street-address"
+            />
+            <datalist id="booking-saved-addresses">
+              {[...new Set(c.addresses ?? [c.address])].filter(Boolean).map((saved) => (
+                <option key={saved} value={saved} />
+              ))}
+            </datalist>
+          </label>
+        </div>
+      </section>
+      <section className="new-booking-section" aria-labelledby="booking-service-heading">
+        <div className="new-booking-section-heading">
+          <h3 id="booking-service-heading">Service</h3>
+          <div className="selection-tabs" aria-label="Service type">
+            <button
+              type="button"
+              aria-pressed={!custom}
+              disabled={!availableServices.some((service) => service.name !== CUSTOM_SERVICE)}
+              onClick={() =>
+                setService(
+                  availableServices.find((service) => service.name !== CUSTOM_SERVICE)!.name,
+                )
+              }
+            >
+              Package
+            </button>
+            <button type="button" aria-pressed={custom} onClick={() => setService(CUSTOM_SERVICE)}>
+              Custom
+            </button>
+          </div>
+        </div>
+        {!custom && (
+          <label className="field">
+            Package
+            <Select
+              aria-label="Package"
+              value={service}
+              onChange={(e) => setService(e.target.value)}
+            >
+              {availableServices
+                .filter((service) => service.name !== CUSTOM_SERVICE)
+                .map((service) => (
+                  <option key={service.name} value={service.name}>
+                    {size ? service.name.split(' · ')[0] : service.name.replace(' · L+', ' · XL')}
+                  </option>
+                ))}
+            </Select>
+          </label>
+        )}
+        <div className="form-grid booking-pair-grid">
+          <label className="field">
+            {custom ? 'Custom price · CHF' : 'Agreed price · CHF'}
+            <input
+              required
+              type="number"
+              min="0"
+              step="0.01"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              placeholder={custom ? 'Enter price' : 'Package price'}
+            />
+          </label>
+          <label className="field">
+            Duration · minutes
+            <input
+              required
+              type="number"
+              min="1"
+              max="480"
+              step="1"
+              readOnly={!custom}
+              value={custom ? duration : String(s?.duration ?? '')}
+              onChange={(e) => setDuration(e.target.value)}
+            />
+          </label>
+        </div>
+      </section>
+      <section className="new-booking-section" aria-labelledby="booking-schedule-heading">
+        <h3 id="booking-schedule-heading">Schedule & team</h3>
+        <div className="form-grid booking-pair-grid">
+          <label className="field">
+            Date
+            <input
+              required
+              type="date"
+              value={date}
+              min="2020-01-01"
+              max="2100-12-31"
+              onInput={(e) => setDate(e.currentTarget.value)}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            Start time · Zurich
+            <input
+              required
+              type="time"
+              min="07:00"
+              max="19:00"
+              step="900"
+              value={time}
+              onInput={(e) => setTime(e.currentTarget.value)}
+              onChange={(e) => setTime(e.target.value)}
+            />
+          </label>
+        </div>
+        <fieldset className="staff-picker">
+          <legend>Assign team{bookingRegion !== 'Unassigned' ? ` · ${bookingRegion}` : ''}</legend>
+          {bookingRegion === 'Unassigned' ? (
+            <p className="booking-team-caption">Choose a service region to see the team.</p>
+          ) : (
+            <>
+              {!staff.some(
+                (member) => member.region === bookingRegion && canAssignWash(member),
+              ) && (
+                <div className="booking-team-setup">
+                  <strong>No active washers in {bookingRegion}</strong>
+                  {canAddStaff ? (
+                    <>
+                      <label className="field">
+                        Team member name
+                        <input
+                          value={staffName}
+                          onChange={(e) => setStaffName(e.target.value)}
+                          placeholder="Full name"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={!staffName.trim()}
+                        onClick={() => {
+                          const name = staffName.trim(),
+                            id = crypto.randomUUID()
+                          onAddStaff({
+                            id,
+                            name,
+                            region: bookingRegion,
+                            roles: ['washer'],
+                            active: true,
+                            initials: name
+                              .split(/\s+/)
+                              .slice(0, 2)
+                              .map((part) => part[0])
+                              .join(''),
+                          })
+                          setAssigned([id])
+                          setStaffName('')
+                        }}
+                      >
+                        Add & assign
+                      </button>
+                    </>
+                  ) : (
+                    <p>Ask an administrator to add the team for this region.</p>
+                  )}
+                </div>
               )}
-            </div>
+              {staff
+                .filter((member) => member.region === bookingRegion && canAssignWash(member))
+                .map((member) => (
+                  <label key={member.id}>
+                    <input
+                      type="checkbox"
+                      checked={assigned.includes(member.id)}
+                      onChange={(e) =>
+                        setAssigned(
+                          e.target.checked
+                            ? [...assigned, member.id]
+                            : assigned.filter((id) => id !== member.id),
+                        )
+                      }
+                    />
+                    <Avatar small name={member.name} />
+                    {member.name}
+                  </label>
+                ))}
+            </>
           )}
-          {staff
-            .filter((s) => s.region === c.region && canAssignWash(s))
-            .map((s) => (
-              <label key={s.id}>
-                <input
-                  type="checkbox"
-                  checked={assigned.includes(s.id)}
-                  onChange={(e) =>
-                    setAssigned(
-                      e.target.checked ? [...assigned, s.id] : assigned.filter((id) => id !== s.id),
-                    )
-                  }
-                />
-                <Avatar small name={s.name} />
-                {s.name}
-              </label>
-            ))}
         </fieldset>
-        <label className="field full">
-          Service address
-          <input
-            list="saved-addresses"
-            value={address}
-            required
-            onChange={(e) => setAddress(e.target.value)}
-          />
-          <datalist id="saved-addresses">
-            {(c.addresses ?? [c.address]).map((a) => (
-              <option key={a} value={a} />
-            ))}
-          </datalist>
-        </label>
-        <label className="field full">
-          Booking notes <span className="optional">Optional</span>
+        {assigned.length > 0 &&
+          store.bookings.some((existing) =>
+            overlaps({ date, time, duration: bookingDuration, staffIds: assigned }, existing),
+          ) && (
+            <p className="booking-overlap-note" role="note">
+              This time overlaps another booking. You can still create this booking.
+            </p>
+          )}
+      </section>
+      <details className="booking-optional-notes">
+        <summary>
+          Add booking notes <span>Optional</span>
+        </summary>
+        <label className="field">
+          Booking notes
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Access instructions, special requests..."
+            placeholder="Access instructions, special requests…"
           />
         </label>
-      </div>
-      {assigned.length > 0 &&
-        store.bookings.some((existing) =>
-          overlaps({ date, time, duration: bookingDuration, staffIds: assigned }, existing),
-        ) && (
-          <p className="booking-overlap-note" role="note">
-            This time overlaps another booking for the assigned team. You can still create this
-            booking.
-          </p>
-        )}
+      </details>
       {error && (
         <p role="alert" className="form-error">
           {error}
         </p>
       )}
       <div className="form-actions">
-        <span>
-          <Clock3 size={14} />
-          {bookingDuration || '—'} min <span>·</span>{' '}
+        <span className="booking-quote-summary">
           <strong>
             {price.trim() && Number.isFinite(Number(price))
               ? money(Number(price))
               : 'Enter a price'}
           </strong>
+          <span>·</span>
+          {bookingDuration || '—'} min
+          {bookingRegion !== 'Unassigned' && (
+            <>
+              <span>·</span>
+              {bookingRegion}
+            </>
+          )}
         </span>
         <button className="btn primary" type="submit" disabled={!s}>
-          <Plus size={15} />
           Create booking
         </button>
       </div>

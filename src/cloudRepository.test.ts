@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { snapshotToStore, storeChanges } from './cloudRepository'
 import type { Snapshot } from './cloudRepository'
+import { buildBookingEntries, overviewWeekEntries } from './bookingEntries'
 const fixture = (): Snapshot => ({
   workspace: { id: 'workspace', revision: 1, reminder_days: 30, appointment_hours: 24 },
   role: 'admin',
@@ -79,6 +80,42 @@ const fixture = (): Snapshot => ({
   messages: [],
 })
 describe('cloud repository preserves operational data', () => {
+  it('saves the booking service region without moving the customer or reusing the wrong regional team', () => {
+    const snapshot = fixture()
+    snapshot.bookings[0].region_id = 'region'
+    snapshot.regions.push({ id: 'ticino', name: 'Ticino', enabled: true })
+    snapshot.staff.push({
+      id: 'ticino-washer',
+      name: 'Fictional Ticino washer',
+      region_id: 'ticino',
+      active: true,
+      roles: ['washer'],
+    })
+    snapshot.bookings[0].service_id = null
+    const before = snapshotToStore(snapshot),
+      after = structuredClone(before)
+    expect(before.bookings[0].region).toBe('Geneva')
+    after.bookings[0].region = 'Ticino'
+    after.bookings[0].staffIds = ['ticino-washer']
+    after.bookings[0].address = 'Fictional Ticino service address'
+    const changes = storeChanges(snapshot, before, after)
+    expect(changes.find((change) => change.table === 'crm_bookings')?.row).toMatchObject({
+      region_id: 'ticino',
+      service_id: null,
+      address: 'Fictional Ticino service address',
+    })
+    expect(changes.some((change) => change.table === 'crm_customers')).toBe(false)
+    expect(
+      changes.find((change) => change.table === 'crm_booking_staff' && change.mode === 'delete')
+        ?.row.staff_id,
+    ).toBe('staff')
+    expect(
+      changes.find((change) => change.table === 'crm_booking_staff' && change.mode !== 'delete')
+        ?.row.staff_id,
+    ).toBe('ticino-washer')
+    expect(after.customers[0].region).toBe('Geneva')
+    expect(buildBookingEntries(after)[0].region).toBe('Ticino')
+  })
   it('round-trips custom objects and agreed quotes without attaching a package or changing catalogue prices', () => {
     const snapshot = fixture()
     snapshot.bookings[0].service_id = null
@@ -191,5 +228,49 @@ describe('cloud repository preserves operational data', () => {
     after.settings.reminderDays = 45
     s.role = 'editor'
     expect(() => storeChanges(s, before, after)).toThrow('Only administrators')
+  })
+})
+
+describe('Overview historical schedule', () => {
+  it('includes live and imported past visits, deduplicates sources and applies region/staff filters', () => {
+    const store = snapshotToStore(fixture())
+    store.bookings[0].date = '2026-10-12'
+    store.bookings[0].status = 'Completed'
+    const imported = {
+      id: 'old-visit',
+      sourceId: 'old-source',
+      customerId: store.customers[0].id,
+      date: '2026-10-13',
+      time: '10:00',
+      vehicleLabel: 'Fictional imported car',
+      service: 'Historical wash',
+      status: 'completed',
+      noShow: false,
+      region: 'Geneva' as const,
+      price: null,
+      currency: 'CHF',
+      paymentStatus: null,
+      amountPaid: null,
+      balanceDue: null,
+      address: '',
+      notes: '',
+    }
+    store.importedBookings = [
+      imported,
+      { ...imported, id: 'duplicate' },
+      { ...imported, id: 'cancelled', sourceId: 'cancelled', status: 'cancelled' },
+      { ...imported, id: 'outside', sourceId: 'outside', date: '2026-10-20' },
+    ]
+    const entries = buildBookingEntries(store)
+    const week = (region = 'All regions', staff = 'All staff') =>
+      overviewWeekEntries(entries, '2026-10-12', '2026-10-18', region, staff)
+    expect(week().map((b) => b.date)).toEqual(['2026-10-12', '2026-10-13'])
+    expect(week()[1].imported?.id).toBe('old-visit')
+    expect(week()[1].durationKnown).toBe(false)
+    expect(week()[1].price).toBeNull()
+    expect(week('Geneva')).toHaveLength(2)
+    expect(week('Ticino')).toHaveLength(0)
+    expect(week('All regions', 'staff')).toHaveLength(1)
+    expect(week('All regions', 'staff')[0].live).toBeDefined()
   })
 })

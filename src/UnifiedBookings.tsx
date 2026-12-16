@@ -84,6 +84,7 @@ export function UnifiedBookingList({
   entries,
   store,
   grouped = false,
+  chronological = false,
   rangeNavigation,
   today = swissToday(),
   onOpenLive,
@@ -98,6 +99,7 @@ export function UnifiedBookingList({
     onPrevious: () => void
     onNext: () => void
   }
+  chronological?: boolean
   grouped?: boolean
   today?: string
   store: Store
@@ -113,7 +115,7 @@ export function UnifiedBookingList({
   } | null>(null)
   const [pagination, setPagination] = useState({ scope: '', page: 1 })
   const listTop = useRef<HTMLDivElement>(null)
-  const sorted = sortBookingEntries(entries, sort)
+  const sorted = sortBookingEntries(entries, chronological ? 'oldest' : sort)
   const pastPeriod = !!rangeNavigation?.end && rangeNavigation.end < today
   const groups = [
     { key: 'upcoming' as const, label: 'Active' },

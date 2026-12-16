@@ -85,11 +85,6 @@ export function CustomerProfile({
       setEditing(false)
       return
     }
-    if (c.region === 'Unassigned') {
-      setEditing(true)
-      setAddingVehicle(false)
-      return
-    }
     onBook(vehicleId)
   }
   function changeTab(value: typeof tab) {
@@ -280,11 +275,7 @@ export function CustomerProfile({
                 {!readOnly && (
                   <button className="btn primary client-book-main" onClick={() => book()}>
                     <CalendarDays size={14} />
-                    {!vehicles.length
-                      ? 'Add vehicle'
-                      : c.region === 'Unassigned'
-                        ? 'Set region'
-                        : 'Book a wash'}
+                    {!vehicles.length ? 'Add vehicle' : 'Book a wash'}
                   </button>
                 )}
               </div>

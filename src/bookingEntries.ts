@@ -46,7 +46,7 @@ export function buildBookingEntries(store: Store): BookingEntry[] {
       customer: c,
       vehicleLabel: v?.model ?? 'Vehicle unavailable',
       plate: v?.plate ?? '',
-      region: c.region,
+      region: b.region ?? c.region,
       price: b.price,
       currency: 'CHF',
       payment: b.paid ? 'Paid' : 'Unpaid',
@@ -132,4 +132,25 @@ export function findBookingTargets(store: Store, query: string) {
     const c = store.customers.find((c) => c.id === v.customerId)
     return c && matches(query, c.name, c.phone ?? '', v.model, v.plate, c.region) ? [{ c, v }] : []
   })
+}
+
+// Overview shares the calendar's source, including imported visits without inventing assignees.
+export function overviewWeekEntries(
+  entries: BookingEntry[],
+  start: string,
+  end: string,
+  region: string,
+  staffId: string,
+) {
+  return sortBookingEntries(
+    entries.filter(
+      (b) =>
+        b.date >= start &&
+        b.date <= end &&
+        (region === 'All regions' || b.region === region) &&
+        (staffId === 'All staff' || b.staffIds.includes(staffId)) &&
+        !['Cancelled', 'Rejected', 'No-show'].includes(b.status),
+    ),
+    'oldest',
+  )
 }
