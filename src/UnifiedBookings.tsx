@@ -91,7 +91,13 @@ export function UnifiedBookingList({
   onCustomer,
 }: {
   entries: BookingEntry[]
-  rangeNavigation?: { label: string; unit: string; onPrevious: () => void; onNext: () => void }
+  rangeNavigation?: {
+    label: string
+    end?: string
+    unit: string
+    onPrevious: () => void
+    onNext: () => void
+  }
   grouped?: boolean
   today?: string
   store: Store
@@ -101,7 +107,10 @@ export function UnifiedBookingList({
 }) {
   const [selected, setSelected] = useState<ImportedBooking | null>(null)
   const [sort, setSort] = useState('newest')
-  const [bucket, setBucket] = useState<'upcoming' | 'past' | 'cancelled'>('upcoming')
+  const [selection, setSelection] = useState<{
+    period: string
+    bucket: 'upcoming' | 'past' | 'cancelled'
+  } | null>(null)
   const [pagination, setPagination] = useState({ scope: '', page: 1 })
   const listTop = useRef<HTMLDivElement>(null)
   const sorted = sortBookingEntries(entries, sort)
@@ -110,7 +119,14 @@ export function UnifiedBookingList({
     { key: 'past' as const, label: 'Past' },
     { key: 'cancelled' as const, label: 'Cancelled' },
   ].map((g) => ({ ...g, rows: sorted.filter((b) => bookingBucket(b, today) === g.key) }))
-
+  const period = rangeNavigation?.label ?? ''
+  const defaultBucket =
+    rangeNavigation?.end &&
+    rangeNavigation.end < today &&
+    groups.some((g) => g.key === 'past' && g.rows.length > 0)
+      ? 'past'
+      : (groups.find((g) => g.rows.length > 0)?.key ?? 'upcoming')
+  const bucket = selection?.period === period ? selection.bucket : defaultBucket
   const current = groups.find((g) => g.key === bucket)!
   const pageSize = 25
   const scope = `${bucket}:${sort}:${rangeNavigation?.label ?? ''}:${entries.map((b) => `${b.id}/${b.date}/${b.status}`).join('|')}`
@@ -279,7 +295,7 @@ export function UnifiedBookingList({
                   key={g.key}
                   aria-pressed={bucket === g.key}
                   onClick={() => {
-                    setBucket(g.key)
+                    setSelection({ period, bucket: g.key })
                     setPagination({ scope: '', page: 1 })
                   }}
                 >

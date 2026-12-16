@@ -10,6 +10,11 @@ import {
 import { seed } from './model'
 
 describe('calendar navigation', () => {
+  it('covers full calendar years and navigates them without leap-day overflow', () => {
+    expect(bookingRange('2024-02-29', 'Year')).toEqual({ start: '2024-01-01', end: '2024-12-31' })
+    expect(shiftCalendarDate('2024-02-29', 'Year', 1)).toBe('2025-01-01')
+    expect(shiftCalendarDate('2026-12-31', 'Year', -1)).toBe('2025-01-01')
+  })
   it('covers the entire month, including leap day, without jumping over short months', () => {
     expect(bookingRange('2024-02-15', 'Month')).toEqual({ start: '2024-02-01', end: '2024-02-29' })
     expect(bookingRange('2026-11-15', 'Month')).toEqual({ start: '2026-11-01', end: '2026-11-30' })

@@ -1,9 +1,11 @@
 import { addDays, dayLabel } from './model'
 import type { Booking } from './model'
 export const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
-export type CalendarRange = 'Day' | 'Week' | 'Month'
+export type CalendarRange = 'Day' | 'Week' | 'Month' | 'Year'
 export function bookingRange(date: string, range: CalendarRange) {
   if (range === 'Day') return { start: date, end: date }
+  if (range === 'Year')
+    return { start: date.slice(0, 4) + '-01-01', end: date.slice(0, 4) + '-12-31' }
   if (range === 'Week') {
     const start = startOfWeek(date)
     return { start, end: addDays(start, 6) }
@@ -14,6 +16,7 @@ export function bookingRange(date: string, range: CalendarRange) {
   return { start, end: addDays(next.toISOString().slice(0, 10), -1) }
 }
 export function shiftCalendarDate(date: string, range: CalendarRange, direction: -1 | 1) {
+  if (range === 'Year') return String(Number(date.slice(0, 4)) + direction) + '-01-01'
   if (range !== 'Month') return addDays(date, direction * (range === 'Week' ? 7 : 1))
   const next = new Date(date.slice(0, 7) + '-01T12:00:00Z')
   next.setUTCMonth(next.getUTCMonth() + direction)

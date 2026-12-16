@@ -30,6 +30,7 @@ export function ScheduleCalendar({
   canCreate = true,
   onOpen,
   onDay,
+  onMonth,
   onCreate,
 }: {
   store: Store
@@ -42,6 +43,7 @@ export function ScheduleCalendar({
   canCreate?: boolean
   onOpen: (id: string) => void
   onDay: (date: string) => void
+  onMonth: (date: string) => void
   onCreate: (context: BookingStart) => void
 }) {
   const scroll = useRef<HTMLDivElement>(null)
@@ -85,6 +87,55 @@ export function ScheduleCalendar({
       scroll.current.scrollTop = Math.max(0, ((earliest - startHour * 60 - 30) * hourHeight) / 60)
     }
   }, [start, date, range, startHour])
+  if (range === 'Year')
+    return (
+      <div className="year-calendar" aria-label="Yearly booking calendar">
+        {Array.from(
+          { length: 12 },
+          (_, i) => `${date.slice(0, 4)}-${String(i + 1).padStart(2, '0')}-01`,
+        ).map((month) => {
+          const monthEntries = bookings.filter((b) => b.date.slice(0, 7) === month.slice(0, 7))
+          const past = monthEntries.filter((b) => bookingBucket(b, today) === 'past').length
+          return (
+            <button
+              key={month}
+              className={`year-month ${month.slice(0, 7) === today.slice(0, 7) ? 'current-month' : ''}`}
+              onClick={() => onMonth(month)}
+              aria-label={`Open ${dayLabel(month, { month: 'long', year: 'numeric' })}, ${monthEntries.length} bookings`}
+            >
+              <span className="year-month-heading">
+                <strong>{dayLabel(month, { month: 'long' })}</strong>
+                <span>{monthEntries.length}</span>
+              </span>
+              <span className="year-month-count">
+                {monthEntries.length
+                  ? `${monthEntries.length} bookings · ${past} past`
+                  : 'No bookings'}
+              </span>
+              <span className="year-mini-week" aria-hidden="true">
+                {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, i) => (
+                  <span key={i}>{day}</span>
+                ))}
+              </span>
+              <span className="year-mini-grid" aria-hidden="true">
+                {monthGridDays(month).map((day) => {
+                  const inMonth = day.slice(0, 7) === month.slice(0, 7)
+                  const hasBookings = inMonth && monthEntries.some((b) => b.date === day)
+                  return (
+                    <span
+                      key={day}
+                      className={`${inMonth ? '' : 'outside-month'} ${hasBookings ? 'has-bookings' : ''} ${day === today ? 'is-today' : ''}`}
+                    >
+                      {inMonth ? Number(day.slice(-2)) : ''}
+                    </span>
+                  )
+                })}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    )
   if (range === 'Month')
     return (
       <div className="month-calendar" aria-label="Monthly booking calendar">

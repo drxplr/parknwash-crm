@@ -411,7 +411,9 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
   const rangeLabel =
     range === 'Month'
       ? dayLabel(date, { month: 'long', year: 'numeric' })
-      : calendarRangeLabel(rangeStart, rangeEnd)
+      : range === 'Year'
+        ? date.slice(0, 4)
+        : calendarRangeLabel(rangeStart, rangeEnd)
   const moveRange = (direction: -1 | 1) => setDate(shiftCalendarDate(date, range, direction))
   function openImportedBooking(booking: ImportedBooking) {
     setDetail(null)
@@ -1207,6 +1209,7 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                         value={range}
                         onChange={(e) => setRange(e.target.value as CalendarRange)}
                       >
+                        <option>Year</option>
                         <option>Month</option>
                         <option>Week</option>
                         <option>Day</option>
@@ -1283,6 +1286,7 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                       grouped
                       rangeNavigation={{
                         label: rangeLabel,
+                        end: rangeEnd,
                         unit: range.toLowerCase(),
                         onPrevious: () => moveRange(-1),
                         onNext: () => moveRange(1),
@@ -1317,6 +1321,10 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                       onDay={(day) => {
                         setDate(day)
                         setRange('Day')
+                      }}
+                      onMonth={(month) => {
+                        setDate(month)
+                        setRange('Month')
                       }}
                       onCreate={(context) => {
                         if (!cloud || (cloud.role !== 'viewer' && store.vehicles.length)) {
