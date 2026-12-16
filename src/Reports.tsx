@@ -295,6 +295,18 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
                   {number(report.open.length)} open
                 </span>
                 <span className="report-state">{number(report.cancelled)} cancelled</span>
+                {report.facts.length >
+                  report.done.length + report.open.length + report.cancelled && (
+                  <span className="report-state">
+                    {number(
+                      report.facts.length -
+                        report.done.length -
+                        report.open.length -
+                        report.cancelled,
+                    )}{' '}
+                    other statuses
+                  </span>
+                )}
                 <button className="text-button" onClick={() => setTab('Bookings')}>
                   Booking report
                 </button>
@@ -310,6 +322,8 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
               <div className="report-coverage">
                 <span>
                   Known prices: {report.priced.length} of {report.done.length} completed washes.
+                  {tab === 'Revenue' &&
+                    ` Payment amounts known: ${report.paymentKnown} of ${report.done.length}.`}{' '}
                   Totals exclude missing amounts.
                 </span>
                 <Hint
