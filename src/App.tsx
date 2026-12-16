@@ -858,7 +858,12 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                             {overviewWeekBookings.length}
                           </span>
                         </h2>
-                        <p>{calendarRangeLabel(overviewWeekStart, overviewWeekEnd)}</p>
+                        <DatePicker
+                          value={overviewDate}
+                          today={today}
+                          label={calendarRangeLabel(overviewWeekStart, overviewWeekEnd)}
+                          onChange={setOverviewDate}
+                        />
                       </div>
                       <div className="overview-week-navigation">
                         <button

@@ -43,6 +43,14 @@ export function DatePicker({
     trigger.current?.focus()
   }
   const first = startOfWeek(month)
+  const currentYear = Number(today.slice(0, 4))
+  const shownYear = Number(month.slice(0, 4))
+  const firstYear = Math.min(currentYear - 100, shownYear)
+  const lastYear = Math.max(currentYear + 20, shownYear)
+  function browseMonth(next: string) {
+    setMonth(next)
+    setActiveDay(next)
+  }
   return (
     <div
       className="date-picker"
@@ -76,7 +84,35 @@ export function DatePicker({
       {open && (
         <div className="date-popover" role="dialog" aria-label="Choose calendar date">
           <div className="date-month">
-            <strong>{dayLabel(month, { month: 'long', year: 'numeric' })}</strong>
+            <div className="date-period-selects">
+              <select
+                aria-label="Choose month"
+                value={month.slice(5, 7)}
+                onChange={(event) => browseMonth(`${month.slice(0, 4)}-${event.target.value}-01`)}
+              >
+                {Array.from({ length: 12 }, (_, i) => {
+                  const value = String(i + 1).padStart(2, '0')
+                  return (
+                    <option key={value} value={value}>
+                      {dayLabel(`2000-${value}-01`, { month: 'long' })}
+                    </option>
+                  )
+                })}
+              </select>
+              <select
+                aria-label="Choose year"
+                value={shownYear}
+                onChange={(event) => browseMonth(`${event.target.value}-${month.slice(5, 7)}-01`)}
+              >
+                {Array.from({ length: lastYear - firstYear + 1 }, (_, i) => firstYear + i).map(
+                  (year) => (
+                    <option key={year} value={year}>
+                      {year}
+                    </option>
+                  ),
+                )}
+              </select>
+            </div>
             <button
               className="icon-btn"
               aria-label="Previous month"

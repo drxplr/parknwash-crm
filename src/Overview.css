@@ -440,3 +440,17 @@
     padding: 4px 12px 14px;
   }
 }
+
+.overview-week-heading .date-picker {
+  margin-top: 5px;
+}
+.overview-week-heading .calendar-date-jump {
+  min-height: 30px;
+  padding: 5px 8px;
+  gap: 6px;
+  font-size: 11px;
+}
+.overview-week-heading .date-popover {
+  left: 0;
+  transform: none;
+}
