@@ -1,3 +1,5 @@
+import { crmDatabaseOptions, isRevisionConflict, revisionConflictMessage } from './requestPolicy'
+import { pollWhileVisible } from './visibilityPolling'
 import { WasherWorkspace } from './WasherWorkspace'
 import { authErrorMessage, retryConnectionOnce, retryPasswordSignIn } from './connectionRecovery'
 import { PasswordSetup } from './PasswordSetup'
@@ -37,6 +39,7 @@ const emailAuthEnabled = config.VITE_EMAIL_AUTH_ENABLED === 'true'
 const client =
   config.VITE_SUPABASE_URL && config.VITE_SUPABASE_PUBLISHABLE_KEY
     ? createClient(config.VITE_SUPABASE_URL, config.VITE_SUPABASE_PUBLISHABLE_KEY, {
+        db: crmDatabaseOptions,
         auth: {
           ...createTabAuthStorage(),
           persistSession: true,
@@ -254,8 +257,8 @@ export default function CloudApp() {
     const ws = snapshot.workspace.id
     const user = session.user.id
     let active = true
-    const timer = setInterval(() => {
-      void client
+    const stopPolling = pollWhileVisible(async () => {
+      await client
         .from('crm_workspaces')
         .select('revision')
         .eq('id', ws)
@@ -280,10 +283,10 @@ export default function CloudApp() {
           } else
             setUpdatesAvailable(Number(data.revision) !== snapshotRef.current?.workspace.revision)
         })
-    }, 20000)
+    })
     return () => {
       active = false
-      clearInterval(timer)
+      stopPolling()
     }
   }, [session?.user.id, snapshot?.workspace.id])
   async function login(event: FormEvent) {
@@ -368,10 +371,10 @@ export default function CloudApp() {
         setSnapshot(null)
         throw new Error('Workspace access has changed. Sign in again.')
       }
-      if (error.code === '40001')
-        throw new Error(
-          'Someone else changed this workspace. Reload the latest data, then apply your edit again.',
-        )
+      if (isRevisionConflict(error)) {
+        setUpdatesAvailable(true)
+        throw new Error(revisionConflictMessage)
+      }
       if (error.code === '23P01')
         throw new Error('A team member is already booked in this time slot.')
       throw new Error(error.message)
@@ -400,7 +403,13 @@ export default function CloudApp() {
       actual_minutes: minutes,
       expected_revision: base.workspace.revision,
     })
-    if (error) throw error
+    if (error) {
+      if (isRevisionConflict(error)) {
+        setUpdatesAvailable(true)
+        throw new Error(revisionConflictMessage)
+      }
+      throw error
+    }
     const next = await loadSnapshot(client, base.workspace.id)
     if (seq !== sequence.current) throw new Error('Session changed. Sign in again.')
     snapshotRef.current = next
@@ -418,7 +427,13 @@ export default function CloudApp() {
       next_status: status,
       expected_revision: base.workspace.revision,
     })
-    if (error) throw error
+    if (error) {
+      if (isRevisionConflict(error)) {
+        setUpdatesAvailable(true)
+        throw new Error(revisionConflictMessage)
+      }
+      throw error
+    }
     const next = await loadSnapshot(client, base.workspace.id)
     if (seq !== sequence.current) throw new Error('Session changed. Sign in again.')
     snapshotRef.current = next
