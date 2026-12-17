@@ -533,21 +533,14 @@
   padding: 12px 24px;
 }
 .report-surface .report-grid {
-  gap: 0;
-}
-.report-surface .report-grid > :nth-child(even) {
-  border-left: 1px solid #ededed;
+  gap: 24px 32px;
+  align-items: start;
 }
 .report-surface .report-details > summary {
   padding: 14px 24px;
 }
 .report-details-body {
   padding: 0 24px 16px;
-}
-@media (max-width: 900px) {
-  .report-surface .report-grid > :nth-child(even) {
-    border-left: 0;
-  }
 }
 @media (max-width: 600px) {
   .report-surface-toolbar {
@@ -603,5 +596,103 @@
     min-height: 38px;
     padding: 8px 0;
     text-align: left;
+  }
+}
+
+/* Expanded reports use the same inset and never join adjacent charts. */
+.report-details-body .report-insights-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px;
+  padding-top: 20px;
+}
+.report-insight-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  padding: 8px 0 20px;
+  margin: 0;
+  border-bottom: 1px solid #ededed;
+}
+.report-insight-totals dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #737373;
+}
+.report-insight-totals dd {
+  margin: 6px 0 0;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.report-details-body .report-insights-grid .report-panel {
+  padding: 0;
+}
+.report-methods {
+  padding: 0 24px 20px;
+  max-width: 860px;
+}
+.report-methods dl {
+  margin: 0;
+}
+.report-methods dl > div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 20px;
+  padding: 10px 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.report-methods dt {
+  color: #262626;
+}
+.report-methods dd {
+  margin: 0;
+  color: #737373;
+}
+.report-data-gaps {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #ededed;
+  color: #754d14;
+}
+.report-data-gaps h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.report-quality .report-data-gaps ul {
+  padding: 0 0 0 16px;
+}
+.report-data-gaps li {
+  color: inherit;
+}
+@media (max-width: 1100px) {
+  .report-details-body .report-insights-grid {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+}
+@media (max-width: 600px) {
+  .report-insight-totals {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .report-insight-totals > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .report-insight-totals dd {
+    margin: 0;
+    font-size: 15px;
+  }
+  .report-methods {
+    padding: 0 16px 16px;
+  }
+  .report-methods dl > div {
+    grid-template-columns: 1fr;
+    gap: 4px;
   }
 }

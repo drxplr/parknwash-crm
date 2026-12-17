@@ -531,21 +531,33 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
                     />
                   </section>
                   <ReportDetails title="More insights">
-                    <div className="report-operations">
-                      <span>
-                        Booking value{' '}
-                        {chf(
-                          report.valuedBookings.length && !report.knownBookingPrices.length
-                            ? null
-                            : report.bookingValue,
-                        )}
-                      </span>
-                      <Hint text="Known CHF prices for open and completed bookings, including future services. This is not completed revenue." />
-                      <span>{number(report.plannedMinutes / 60)} scheduled hours</span>
-                      <span>{report.cancelled} cancelled</span>
-                      <Hint text="Scheduled service hours are elapsed booking duration, not staff person-hours or actual work time." />
-                    </div>
-                    <div className="report-grid">
+                    <dl className="report-insight-totals">
+                      <div>
+                        <dt>
+                          Booking value{' '}
+                          <Hint text="Known CHF prices for open and completed bookings, including future services. This is not completed revenue." />
+                        </dt>
+                        <dd>
+                          {chf(
+                            report.valuedBookings.length && !report.knownBookingPrices.length
+                              ? null
+                              : report.bookingValue,
+                          )}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>
+                          Scheduled hours{' '}
+                          <Hint text="Elapsed booking duration, not staff person-hours or actual work time." />
+                        </dt>
+                        <dd>{number(report.plannedMinutes / 60)} h</dd>
+                      </div>
+                      <div>
+                        <dt>Cancelled</dt>
+                        <dd>{number(report.cancelled)}</dd>
+                      </div>
+                    </dl>
+                    <div className="report-grid report-insights-grid">
                       <Panel title="Revenue by region">{bars(regionLabel, { money: true })}</Panel>
                       <Panel title="Top services">
                         {bars((f) => f.service || 'Unknown', { limit: 5 })}
@@ -797,44 +809,80 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
               )}
               <details className="report-quality">
                 <summary>About these numbers</summary>
-                <ul>
-                  <li>
-                    {report.done.length - report.priced.length} completed washes excluded from CHF
-                    revenue/AOV because price is missing, negative or currency is not CHF.{' '}
-                    {report.done.filter((f) => f.currency && f.currency !== 'CHF').length} non-CHF
-                    records are not converted.
-                  </li>
-                  <li>
-                    Payment amounts known for {report.paymentKnown}/{report.done.length} completed
-                    washes; balances known for {report.outstandingKnown}/{report.done.length}.
-                    Unknown amounts are not zero. No refund ledger or separate discount fields
-                    exist; booking price is used as recorded, with no inferred discounts or refunds.
-                  </li>
-                  <li>
-                    {report.unknownCustomerDates} customers have no reliable original creation date.
-                    Import timestamps are not counted as new customers; original vcita creation
-                    calendar dates are used when available (source timezone is not recorded).
-                  </li>
-                  <li>
-                    {report.done.filter((f) => brandLabel(f) === 'Unknown').length} washes have
-                    unknown brand;{' '}
-                    {report.done.filter((f) => vehicleSize(f.size) === 'Unknown').length} have
-                    unknown size; {report.missingVehicles} have no vehicle ID. Vehicle
-                    characteristics and customer type use current linked records; historical changes
-                    are not stored.
-                  </li>
-                  <li>
-                    Periods use inclusive Zurich service dates, compared with the immediately
-                    preceding equal number of calendar days. Repeat customers are evaluated as of
-                    each period end. Future scheduled services remain bookings; only Completed
-                    status earns revenue.
-                  </li>
-                  <li>
-                    Imported and CRM bookings have separate source IDs. No fuzzy merging by
-                    customer/date is performed. Paid receipts are not a transaction ledger; multiple
-                    payments, refund dates and reversals need Analytics v2.
-                  </li>
-                </ul>
+                <div className="report-methods">
+                  <dl>
+                    <div>
+                      <dt>Revenue</dt>
+                      <dd>
+                        Completed washes at their recorded CHF price. Open and cancelled bookings
+                        are excluded.
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Payments</dt>
+                      <dd>
+                        Amounts recorded against completed washes, grouped by the service date.
+                        Refunds and payment dates are not tracked here.
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Dates</dt>
+                      <dd>
+                        Service dates in Zurich time. Compare uses the immediately preceding period
+                        of the same length.
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Customers &amp; vehicles</dt>
+                      <dd>
+                        Customer counts use original creation dates when available. Vehicle and
+                        customer details reflect their current records.
+                      </dd>
+                    </div>
+                  </dl>
+                  {(report.done.length > report.priced.length ||
+                    report.paymentKnown < report.done.length ||
+                    report.outstandingKnown < report.done.length ||
+                    report.unknownCustomerDates > 0 ||
+                    report.missingVehicles > 0 ||
+                    report.done.some(
+                      (f) => brandLabel(f) === 'Unknown' || vehicleSize(f.size) === 'Unknown',
+                    )) && (
+                    <div className="report-data-gaps" role="note">
+                      <h3>Missing data</h3>
+                      <ul>
+                        {report.done.length > report.priced.length && (
+                          <li>
+                            {report.done.length - report.priced.length} completed washes excluded
+                            from revenue and average price: their price is missing, invalid or not
+                            in CHF.
+                          </li>
+                        )}
+                        {(report.paymentKnown < report.done.length ||
+                          report.outstandingKnown < report.done.length) && (
+                          <li>
+                            Payment amounts known for {report.paymentKnown}/{report.done.length}{' '}
+                            completed washes; balances known for {report.outstandingKnown}/
+                            {report.done.length}. Missing amounts are excluded, never treated as
+                            zero.
+                          </li>
+                        )}
+                        {report.unknownCustomerDates > 0 && (
+                          <li>
+                            {report.unknownCustomerDates} customers excluded from new-customer
+                            counts because their original creation date is unknown.
+                          </li>
+                        )}
+                        {report.missingVehicles > 0 && (
+                          <li>{report.missingVehicles} completed washes have no linked vehicle.</li>
+                        )}
+                        {report.done.some(
+                          (f) => brandLabel(f) === 'Unknown' || vehicleSize(f.size) === 'Unknown',
+                        ) && <li>Unknown vehicle brands or sizes are grouped as Unknown.</li>}
+                      </ul>
+                    </div>
+                  )}
+                </div>
               </details>
             </>
           )}
