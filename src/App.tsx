@@ -1722,6 +1722,7 @@ export default function App({ cloud }: { cloud?: CloudMode }) {
                           }}
                           onOpenVehicle={(id) => setDetail({ kind: 'vehicle', id })}
                           onOpenBooking={(id) => setDetail({ kind: 'booking', id })}
+                          onOpenImported={openImportedBooking}
                           onSaveCustomer={(updated) => {
                             setStore((s) => ({
                               ...s,

@@ -4,6 +4,9 @@ import {
   CalendarDays,
   CarFront,
   ChevronRight,
+  ChevronDown,
+  Bell,
+  Clock3,
   Mail,
   MapPin,
   MessageSquare,
@@ -14,13 +17,14 @@ import {
 } from 'lucide-react'
 import { customerColorStyle } from './customerColors'
 import { ActivityHistory } from './ActivityHistory'
-import { UnifiedBookingList } from './UnifiedBookings'
-import { buildBookingEntries } from './bookingEntries'
+import { StatusBadge, PaymentBadge } from './StatusBadge'
+import type { BookingEntry } from './bookingEntries'
+import { buildBookingEntries, entryMoney } from './bookingEntries'
 import { CustomerDetails } from './Operations'
 import { Select } from './Select'
 import { dayLabel, money, whatsappLink } from './model'
 import { sizeLabels } from './websiteCatalog'
-import type { Booking, Customer, Store, Vehicle } from './model'
+import type { Customer, ImportedBooking, Store, Vehicle } from './model'
 
 type Props = {
   customer: Customer
@@ -30,6 +34,7 @@ type Props = {
   onBook: (vehicleId?: string) => void
   onOpenVehicle: (id: string) => void
   onOpenBooking: (id: string) => void
+  onOpenImported: (booking: ImportedBooking) => void
   onSaveCustomer: (customer: Customer) => void
   onSaveNotes: (text: string) => void
   onAddNote: (text: string) => void
@@ -43,6 +48,7 @@ export function CustomerProfile({
   onBook,
   onOpenVehicle,
   onOpenBooking,
+  onOpenImported,
   onSaveCustomer,
   onSaveNotes,
   onAddNote,
@@ -57,17 +63,28 @@ export function CustomerProfile({
   const vehicles = store.vehicles.filter((v) => v.customerId === c.id)
   const vehicleIds = new Set(vehicles.map((v) => v.id))
   const bookings = store.bookings.filter((b) => vehicleIds.has(b.vehicleId))
-  const imported = (store.importedBookings ?? []).filter((b) => b.customerId === c.id)
+  const entries = buildBookingEntries(store).filter((b) => b.customer.id === c.id)
+  const completedEntries = entries
+    .filter((b) => b.status === 'Completed')
+    .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))
+  const recordedValues = completedEntries.filter((b) => b.currency === 'CHF' && b.price != null)
+  const bookingDays = [...new Set(entries.map((b) => b.date))].sort().reverse()
+  const additionalContacts = [...new Set(c.contacts ?? [])].filter(
+    (contact) =>
+      contact.trim() &&
+      contact !== c.contact &&
+      contact !== c.contact.split(' · ')[0] &&
+      contact !== c.name,
+  )
   const chronological = [...bookings].sort((a, b) =>
     (a.date + a.time).localeCompare(b.date + b.time),
   )
   const next = chronological.find(
     (b) => b.date >= today && !['Completed', 'Cancelled'].includes(b.status),
   )
-  const completed = [...bookings]
-    .filter((b) => b.status === 'Completed')
-    .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))
-  const outstanding = completed.filter((b) => !b.paid).reduce((n, b) => n + b.price, 0)
+  const outstanding = bookings
+    .filter((b) => b.status === 'Completed' && !b.paid)
+    .reduce((n, b) => n + b.price, 0)
   const activities = store.activities.filter((a) => a.customerId === c.id)
   const addresses = [...new Set((c.addresses?.length ? c.addresses : [c.address]).filter(Boolean))]
   const phone = c.phone?.trim()
@@ -93,27 +110,32 @@ export function CustomerProfile({
     setAddingVehicle(false)
     setEditingNote(false)
   }
-  function bookingRow(b: Booking, highlight = false) {
-    const v = vehicles.find((v) => v.id === b.vehicleId)!
+  function bookingRow(b: BookingEntry, highlight = false, showDate = true) {
     return (
       <button
         key={b.id}
         className={`client-booking ${highlight ? 'next' : ''}`}
-        onClick={() => onOpenBooking(b.id)}
+        onClick={() => {
+          if (b.live) onOpenBooking(b.live.id)
+          else if (b.imported) onOpenImported(b.imported)
+        }}
       >
         <span className="client-booking-date">
-          <strong>{b.date === today ? 'Today' : dayLabel(b.date)}</strong>
+          {showDate && <strong>{b.date === today ? 'Today' : dayLabel(b.date)}</strong>}
           <span>{b.time}</span>
         </span>
         <span className="client-booking-description">
           <strong>{b.service.split(' · ')[0]}</strong>
-          <span>{v.model}</span>
+          <span>{b.vehicleLabel}</span>
+          {b.region && b.region !== c.region && <RegionBadge region={b.region} />}
+          {b.imported && <small className="client-imported">Imported · read only</small>}
         </span>
         <span className="client-booking-state">
-          <span className={`client-status ${b.status.toLowerCase().replaceAll(' ', '-')}`}>
-            {b.status}
+          <strong>{entryMoney(b)}</strong>
+          <span>
+            <StatusBadge status={b.status} />
+            <PaymentBadge label={b.payment} />
           </span>
-          <small>{b.paid ? 'Paid' : 'Unpaid'}</small>
         </span>
         <ChevronRight size={15} />
       </button>
@@ -130,7 +152,7 @@ export function CustomerProfile({
             <h2>{c.name}</h2>
             <p>
               <RegionBadge region={c.region} />
-              {c.type !== 'Unclassified' && <> · {c.type}</>}
+              {c.type !== 'Unclassified' && <span className="client-type">{c.type}</span>}
             </p>
           </div>
           {!readOnly && (
@@ -148,46 +170,50 @@ export function CustomerProfile({
             </button>
           )}
         </div>
-        {(extraContact || phone || wa || c.email || !readOnly) && (
-          <div className="client-contact-line">
-            {extraContact && <span>{extraContact}</span>}
-            {phone && (
-              <a className="client-phone" href={`tel:${phone.replace(/[^+0-9]/g, '')}`}>
-                <Phone size={13} />
-                {phone}
-              </a>
-            )}
+        {extraContact && <p className="client-contact-name">{extraContact}</p>}
+        <div className="client-contact-line">
+          {!readOnly && (
+            <button className="btn primary client-book-main" onClick={() => book()}>
+              <CalendarDays size={14} />
+              {vehicles.length ? 'Book a wash' : 'Add vehicle'}
+            </button>
+          )}
+          {phone && (
+            <a className="client-phone" href={`tel:${phone.replace(/[^+0-9]/g, '')}`}>
+              <Phone size={13} />
+              {phone}
+            </a>
+          )}
 
-            {wa && (
-              <a
-                className="btn"
-                href={wa}
-                target="_blank"
-                rel="noreferrer"
-                title="Prepare a WhatsApp message"
-              >
-                <MessageSquare size={15} />
-                WhatsApp
-              </a>
-            )}
-            {c.email && (
-              <a
-                className="btn client-email"
-                href={`mailto:${encodeURIComponent(c.email)}`}
-                aria-label={`Email ${c.email}`}
-                title={c.email}
-              >
-                <Mail size={15} />
-                <span>Email</span>
-              </a>
-            )}
-            {!phone && !c.email && !readOnly && (
-              <button className="client-text-action" onClick={() => setEditing(true)}>
-                Add contact details
-              </button>
-            )}
-          </div>
-        )}
+          {wa && (
+            <a
+              className="btn"
+              href={wa}
+              target="_blank"
+              rel="noreferrer"
+              title="Prepare a WhatsApp message"
+            >
+              <MessageSquare size={15} />
+              WhatsApp
+            </a>
+          )}
+          {c.email && (
+            <a
+              className="btn client-email"
+              href={`mailto:${encodeURIComponent(c.email)}`}
+              aria-label={`Email ${c.email}`}
+              title={c.email}
+            >
+              <Mail size={15} />
+              <span>{c.email}</span>
+            </a>
+          )}
+          {!phone && !c.email && !readOnly && (
+            <button className="client-text-action" onClick={() => setEditing(true)}>
+              Add contact details
+            </button>
+          )}
+        </div>
         <div className="client-tabs selection-tabs" role="group" aria-label="Customer profile view">
           {(['Overview', 'History', 'Bookings'] as const).map((t) => (
             <button
@@ -197,9 +223,7 @@ export function CustomerProfile({
             >
               {t}
               {t === 'History' && activities.length > 0 && <span>{activities.length}</span>}
-              {t === 'Bookings' && bookings.length + imported.length > 0 && (
-                <span>{bookings.length + imported.length}</span>
-              )}
+              {t === 'Bookings' && entries.length > 0 && <span>{entries.length}</span>}
             </button>
           ))}
         </div>
@@ -243,13 +267,26 @@ export function CustomerProfile({
           <ActivityHistory activities={activities} addNote={onAddNote} readOnly={readOnly} />
         ) : tab === 'Bookings' ? (
           <div className="client-booking-list">
-            <UnifiedBookingList
-              entries={buildBookingEntries(store)
-                .filter((b) => b.customer.id === c.id)
-                .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))}
-              store={store}
-              onOpenLive={onOpenBooking}
-            />
+            {bookingDays.length ? (
+              bookingDays.map((day) => (
+                <section key={day} className="client-booking-day">
+                  <h3>
+                    {dayLabel(day, {
+                      weekday: 'short',
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </h3>
+                  {entries
+                    .filter((b) => b.date === day)
+                    .sort((a, b) => a.time.localeCompare(b.time))
+                    .map((b) => bookingRow(b, false, false))}
+                </section>
+              ))
+            ) : (
+              <p className="client-empty-inline">No bookings yet</p>
+            )}
           </div>
         ) : (
           <>
@@ -258,7 +295,10 @@ export function CustomerProfile({
                 <div className="client-section-heading">
                   <h3>{next.status === 'In progress' ? 'Current wash' : 'Next booking'}</h3>
                 </div>
-                {bookingRow(next, true)}
+                {bookingRow(
+                  entries.find((b) => b.live?.id === next.id)!,
+                  true,
+                )}
               </section>
             ) : null}
             {outstanding > 0 && (
@@ -267,15 +307,80 @@ export function CustomerProfile({
                 <ChevronRight size={14} />
               </button>
             )}
+            {(c.notes.trim() || editingNote) && (
+              <section className="client-note">
+                <div className="client-section-heading">
+                  <h3>
+                    <MessageSquare size={13} />
+                    Visit notes
+                  </h3>
+                  {!readOnly && !editingNote && (
+                    <button
+                      className="client-text-action"
+                      onClick={() => {
+                        setNoteDraft(c.notes)
+                        setEditingNote(true)
+                      }}
+                    >
+                      Edit
+                    </button>
+                  )}
+                </div>
+                {editingNote ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      onSaveNotes(noteDraft.trim())
+                      setEditingNote(false)
+                    }}
+                  >
+                    <textarea
+                      autoFocus
+                      aria-label="Customer visit notes"
+                      rows={3}
+                      value={noteDraft}
+                      onChange={(e) => setNoteDraft(e.target.value)}
+                    />
+                    <div className="client-form-actions">
+                      <button
+                        className="btn small-btn"
+                        type="button"
+                        onClick={() => setEditingNote(false)}
+                      >
+                        Cancel
+                      </button>
+                      <button className="btn primary small-btn" disabled={noteDraft === c.notes}>
+                        Save note
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <>
+                    <p className={!longNote || fullNote ? '' : 'client-note-preview'}>{c.notes}</p>
+                    {longNote && (
+                      <button className="client-text-action" onClick={() => setFullNote(!fullNote)}>
+                        {fullNote ? 'Show less' : 'Read full note'}
+                      </button>
+                    )}
+                  </>
+                )}
+              </section>
+            )}
             <section className="client-vehicles">
               <div className="client-section-heading">
                 <h3>
                   Vehicles <span>{vehicles.length}</span>
                 </h3>
-                {!readOnly && (
-                  <button className="btn primary client-book-main" onClick={() => book()}>
-                    <CalendarDays size={14} />
-                    {!vehicles.length ? 'Add vehicle' : 'Book a wash'}
+                {!readOnly && vehicles.length > 0 && (
+                  <button
+                    className="client-text-action"
+                    onClick={() => {
+                      setAddingVehicle(true)
+                      setEditing(false)
+                    }}
+                  >
+                    <Plus size={13} />
+                    Add vehicle
                   </button>
                 )}
               </div>
@@ -309,15 +414,6 @@ export function CustomerProfile({
                   </button>
                 </article>
               ))}
-              {!readOnly && vehicles.length > 0 && (
-                <button
-                  className="client-text-action client-add-car"
-                  onClick={() => setAddingVehicle(true)}
-                >
-                  <Plus size={13} />
-                  Add vehicle
-                </button>
-              )}
               {!vehicles.length && (
                 <p className="client-empty-inline">Add a vehicle to start booking.</p>
               )}
@@ -343,70 +439,6 @@ export function CustomerProfile({
                 ))}
                 {!addresses.length && <p className="client-empty-inline">Address not added</p>}
               </section>
-              {(c.notes.trim() || editingNote) && (
-                <section className="client-note">
-                  <div className="client-section-heading">
-                    <h3>
-                      <MessageSquare size={13} />
-                      Visit notes
-                    </h3>
-                    {!readOnly && !editingNote && (
-                      <button
-                        className="client-text-action"
-                        onClick={() => {
-                          setNoteDraft(c.notes)
-                          setEditingNote(true)
-                        }}
-                      >
-                        Edit
-                      </button>
-                    )}
-                  </div>
-                  {editingNote ? (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault()
-                        onSaveNotes(noteDraft.trim())
-                        setEditingNote(false)
-                      }}
-                    >
-                      <textarea
-                        autoFocus
-                        aria-label="Customer visit notes"
-                        rows={3}
-                        value={noteDraft}
-                        onChange={(e) => setNoteDraft(e.target.value)}
-                      />
-                      <div className="client-form-actions">
-                        <button
-                          className="btn small-btn"
-                          type="button"
-                          onClick={() => setEditingNote(false)}
-                        >
-                          Cancel
-                        </button>
-                        <button className="btn primary small-btn" disabled={noteDraft === c.notes}>
-                          Save note
-                        </button>
-                      </div>
-                    </form>
-                  ) : (
-                    <>
-                      <p className={!longNote || fullNote ? '' : 'client-note-preview'}>
-                        {c.notes}
-                      </p>
-                      {longNote && (
-                        <button
-                          className="client-text-action"
-                          onClick={() => setFullNote(!fullNote)}
-                        >
-                          {fullNote ? 'Show less' : 'Read full note'}
-                        </button>
-                      )}
-                    </>
-                  )}
-                </section>
-              )}
               {!c.notes.trim() && !editingNote && !readOnly && (
                 <button
                   className="client-add-note"
@@ -420,62 +452,66 @@ export function CustomerProfile({
                 </button>
               )}
             </section>
-            {completed.length > 0 && (
-              <div className="client-service-summary">
-                <span>
-                  Last wash <strong>{dayLabel(completed[0].date)}</strong>
-                </span>
-                <span>{completed.length} completed</span>
-                <span>{money(completed.reduce((n, b) => n + b.price, 0))} total</span>
-              </div>
-            )}
-            {!completed.length && imported.some((b) => b.status === 'completed') && (
-              <div className="client-service-summary">
-                <span>
-                  Last vcita visit{' '}
-                  <strong>
-                    {dayLabel(
-                      imported
-                        .filter((b) => b.status === 'completed')
-                        .sort((a, b) => b.date.localeCompare(a.date))[0].date,
+            <div className="client-secondary-group">
+              {completedEntries.length > 0 && (
+                <details className="client-secondary">
+                  <summary>
+                    <Clock3 size={16} />
+                    <span>Visit summary</span>
+                    <small>{completedEntries.length} completed</small>
+                    <ChevronDown size={14} />
+                  </summary>
+                  <dl className="client-summary-facts">
+                    <div>
+                      <dt>Last wash</dt>
+                      <dd>
+                        {dayLabel(completedEntries[0].date, {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Recorded value · CHF</dt>
+                      <dd>
+                        {recordedValues.length
+                          ? money(recordedValues.reduce((n, b) => n + b.price!, 0))
+                          : 'Not recorded'}
+                      </dd>
+                    </div>
+                    {completedEntries.some((b) => b.price == null || b.currency !== 'CHF') && (
+                      <div>
+                        <dt>Note</dt>
+                        <dd>Only recorded CHF prices are included.</dd>
+                      </div>
                     )}
-                  </strong>
-                </span>
-                <span>
-                  {imported.filter((b) => b.status === 'completed').length} completed in vcita
-                </span>
-              </div>
-            )}
-            <details className="client-secondary">
-              <summary>
-                Contacts & reminders
-                <ChevronRight size={14} />
-              </summary>
-              <div>
-                {c.email && (
-                  <p>
-                    <span>Email</span>
-                    <a href={`mailto:${encodeURIComponent(c.email)}`}>{c.email}</a>
-                  </p>
-                )}
-                {(c.contacts?.length ? c.contacts : [c.contact])
-                  .filter(Boolean)
-                  .map((contact, i) => (
-                    <p key={i}>
-                      <span>{i === 0 ? 'Primary contact' : 'Contact'}</span>
+                  </dl>
+                </details>
+              )}
+              <details className="client-secondary">
+                <summary>
+                  <Bell size={16} />
+                  <span>{additionalContacts.length ? 'Contacts & reminders' : 'Reminders'}</span>
+                  <small>
+                    {c.unsubscribed ? 'Off' : c.whatsappOptIn ? 'Opted in' : 'Not opted in'}
+                  </small>
+                  <ChevronDown size={14} />
+                </summary>
+                <div>
+                  {additionalContacts.map((contact, i) => (
+                    <p key={contact}>
+                      <span>Other contact{i ? ` ${i + 1}` : ''}</span>
                       {contact}
                     </p>
                   ))}
-                <p>
-                  <span>Wash interval</span>
-                  {c.reminderDays ?? store.settings.reminderDays} days
-                </p>
-                <p>
-                  <span>Wash reminders</span>
-                  {c.unsubscribed ? 'Unsubscribed' : c.whatsappOptIn ? 'Opted in' : 'Not opted in'}
-                </p>
-              </div>
-            </details>
+                  <p>
+                    <span>Wash interval</span>
+                    {c.reminderDays ?? store.settings.reminderDays} days
+                  </p>
+                </div>
+              </details>
+            </div>
           </>
         )}
       </div>
