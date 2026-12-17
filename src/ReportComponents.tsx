@@ -29,6 +29,7 @@ export function Change({
   const compare = useContext(ReportComparison)
   if (!compare) return null
   if (now === null || before === null) return <small>Comparison unavailable</small>
+  if (before === 0 && now !== 0 && unit !== 'pp') return <small>No previous baseline</small>
   const diff = now - before
   return (
     <small className="report-change">
@@ -36,9 +37,7 @@ export function Change({
         ? 'No change'
         : unit === 'pp'
           ? `${diff > 0 ? '+' : ''}${number(diff)} pp`
-          : before === 0
-            ? 'No previous baseline'
-            : `${diff > 0 ? '+' : ''}${number((diff / Math.abs(before)) * 100)}%`}{' '}
+          : `${diff > 0 ? '+' : ''}${number((diff / Math.abs(before)) * 100)}%`}{' '}
       <span>vs previous</span>
     </small>
   )

@@ -248,13 +248,18 @@ export function Reports({ api, store }: { api?: ReportsApi; store: Store }) {
             Compare
             {compare && rangeValid && (
               <Hint
-                text={`Previous period: ${dayLabel(previousRange(filter).start)} – ${dayLabel(previousRange(filter).end)}. Same filters and number of days.`}
+                text={`Previous period: ${dayLabel(previousRange(filter).start)} – ${dayLabel(previousRange(filter).end, { day: 'numeric', month: 'short', year: 'numeric' })}. Same filters and number of days.`}
               />
             )}
           </label>
           {compare && rangeValid && (
             <span className="report-comparison-period">
-              vs {dayLabel(previousRange(filter).start)} – {dayLabel(previousRange(filter).end)}
+              vs {dayLabel(previousRange(filter).start)} –{' '}
+              {dayLabel(previousRange(filter).end, {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+              })}
             </span>
           )}
         </div>

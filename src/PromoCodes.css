@@ -38,7 +38,7 @@
   background: #fafafa;
 }
 .promo-table td {
-  padding: 18px 16px;
+  padding: 14px 16px;
   border-top: 1px solid #efefef;
   vertical-align: middle;
 }
@@ -78,12 +78,13 @@
   position: fixed;
   inset: 0;
   margin: auto;
-  width: min(560px, calc(100vw - 32px));
+  width: min(600px, calc(100vw - 24px));
+  --panel-inset: 20px;
   max-height: 90dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid #e5e5e5;
-  border-radius: 16px;
+  border-radius: 20px;
   padding: 0;
   color: #262626;
   background: #fff;
@@ -99,9 +100,10 @@
 .promo-editor-fields {
   border: 0;
   margin: 0;
-  padding: 24px;
+  padding: 0;
   display: grid;
-  gap: 22px;
+  gap: 0;
+  min-width: 0;
 }
 .promo-dialog .field {
   font-size: 12px;
@@ -113,16 +115,16 @@
 .promo-options {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 8px;
   border: 0;
   padding: 0;
   margin: 0;
-  font-size: 13px;
+  font-size: 12px;
 }
 .promo-options legend {
   font-size: 12px;
   color: #737373;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 .promo-options label,
 .promo-checkbox {
@@ -135,16 +137,15 @@
 .promo-checkbox input {
   accent-color: #176bdf;
 }
-.promo-help {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: #737373;
-}
 .promo-editor-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
+  padding: 14px var(--panel-inset);
+  border-top: 1px solid #efefef;
+  position: sticky;
+  bottom: 0;
+  background: #fff;
 }
 .account-big-dawg {
   display: inline-flex !important;
@@ -180,4 +181,135 @@
   .topbar-avatar .account-big-dawg {
     font-size: 9px !important;
   }
+}
+
+.promo-dialog .dialog-top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #fff;
+  padding: 14px var(--panel-inset);
+}
+.promo-dialog .dialog-top h2 {
+  font-size: 14px;
+  font-weight: 500;
+}
+.promo-editor-section {
+  display: grid;
+  gap: 12px;
+  padding: 16px var(--panel-inset);
+  border-bottom: 1px solid #efefef;
+}
+.promo-dialog .field {
+  font-size: 11px;
+  gap: 8px;
+}
+.promo-dialog .field input {
+  min-width: 0;
+  min-height: 40px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f7f8fa;
+  border: 1px solid transparent;
+  font-size: 13px;
+}
+.promo-discount-type {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #f0f1f3;
+  align-self: end;
+}
+.promo-discount-type button {
+  flex: 1;
+  min-height: 32px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  font-size: 11px;
+  color: #737373;
+}
+.promo-discount-type button[aria-pressed='true'] {
+  background: #fff;
+  color: #171717;
+  box-shadow: 0 1px 3px #0000000a;
+}
+.promo-discount-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 130px;
+  gap: 12px;
+}
+.promo-preview {
+  padding: 10px 12px;
+  border: 1px solid #edf0f3;
+  border-radius: 10px;
+  background: #fafbfc;
+  font-size: 12px;
+  color: #737373;
+}
+.promo-preview strong {
+  font-weight: 500;
+  color: #171717;
+}
+.promo-dialog .promo-options label {
+  min-height: 34px;
+  padding: 7px 9px;
+  border: 1px solid #e8e8e8;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.promo-dialog .promo-options label:has(input:checked) {
+  background: #edf3ff;
+  border-color: #b8d2ff;
+  color: #174eae;
+}
+.promo-dialog :is(.promo-checkbox, .promo-options) input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  margin: 0;
+}
+.promo-dialog .form-error {
+  margin: 0;
+  padding: 8px var(--panel-inset);
+}
+@media (max-width: 600px) {
+  .promo-dialog {
+    --panel-inset: 16px;
+  }
+  .promo-discount-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .promo-dialog .promo-editor-actions .btn {
+    flex: 1;
+  }
+}
+
+.promo-condition-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+.promo-validity > summary {
+  display: grid;
+  grid-template-columns: 15px auto minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  margin: 0;
+  font-size: 12px;
+}
+.promo-validity > summary::after {
+  display: none;
+}
+.promo-validity > summary > small {
+  color: #737373;
+  font-size: 11px;
+  justify-self: end;
+}
+.promo-validity[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.promo-validity > .form-grid {
+  padding-top: 8px;
 }

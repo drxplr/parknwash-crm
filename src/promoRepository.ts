@@ -2,7 +2,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 export type PromoInput = {
   code: string
-  discount_percent: number
+  discount_type: 'percent' | 'amount'
+  discount_percent: number | null
+  discount_amount_chf: number | null
   packages: string[]
   regions: string[]
   first_wash_only: boolean
@@ -16,7 +18,7 @@ export type PromoApi = {
   save: (draft: PromoInput, previous?: Promo) => Promise<Promo>
 }
 const fields =
-  'id,code,discount_percent,packages,regions,first_wash_only,enabled,starts_at,ends_at,revision,updated_at'
+  'id,code,discount_type,discount_percent,discount_amount_chf,packages,regions,first_wash_only,enabled,starts_at,ends_at,revision,updated_at'
 export function createPromoApi(client: SupabaseClient, workspaceId: string): PromoApi {
   return {
     async list() {
@@ -32,7 +34,9 @@ export function createPromoApi(client: SupabaseClient, workspaceId: string): Pro
     async save(draft, previous) {
       const values: PromoInput = {
         code: draft.code.trim().toLowerCase(),
-        discount_percent: draft.discount_percent,
+        discount_type: draft.discount_type,
+        discount_percent: draft.discount_type === 'percent' ? draft.discount_percent : null,
+        discount_amount_chf: draft.discount_type === 'amount' ? draft.discount_amount_chf : null,
         packages: draft.packages,
         regions: draft.regions,
         first_wash_only: draft.first_wash_only,
@@ -69,4 +73,23 @@ export function createPromoApi(client: SupabaseClient, workspaceId: string): Pro
       return result.data as Promo
     },
   }
+}
+
+export function promoLabel(
+  promo: Pick<PromoInput, 'discount_type' | 'discount_percent' | 'discount_amount_chf'>,
+) {
+  return promo.discount_type === 'amount'
+    ? `CHF ${(promo.discount_amount_chf ?? 0).toLocaleString('en-CH', { maximumFractionDigits: 2 })}`
+    : `${promo.discount_percent ?? 0}%`
+}
+export function promoDiscount(
+  subtotal: number,
+  promo: Pick<PromoInput, 'discount_type' | 'discount_percent' | 'discount_amount_chf'>,
+) {
+  const cents = Math.max(0, Math.round(subtotal * 100))
+  const reduction =
+    promo.discount_type === 'amount'
+      ? Math.round((promo.discount_amount_chf ?? 0) * 100)
+      : Math.round((cents * (promo.discount_percent ?? 0)) / 100)
+  return Math.min(cents, Math.max(0, reduction)) / 100
 }

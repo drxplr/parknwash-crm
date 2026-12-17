@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Plus, RefreshCw, Search, X } from 'lucide-react'
+import { Plus, RefreshCw, Search, X, CalendarDays, ChevronDown } from 'lucide-react'
 import { PageHeader } from './PageHeader'
+import { promoLabel, promoDiscount } from './promoRepository'
 import { swissInstant } from './model'
 import type { Promo, PromoApi, PromoInput } from './promoRepository'
 import './PromoCodes.css'
@@ -38,7 +39,9 @@ function status(promo: Promo) {
 function editable(promo: Promo): PromoInput {
   return {
     code: promo.code,
+    discount_type: promo.discount_type,
     discount_percent: promo.discount_percent,
+    discount_amount_chf: promo.discount_amount_chf,
     packages: promo.packages,
     regions: promo.regions,
     first_wash_only: promo.first_wash_only,
@@ -158,7 +161,12 @@ export function PromoCodes({ api }: { api: PromoApi }) {
                   <td>
                     <strong>{promo.code}</strong>
                   </td>
-                  <td>{promo.discount_percent}%</td>
+                  <td>
+                    <strong>{promoLabel(promo)}</strong>
+                    <small>
+                      {promo.discount_type === 'amount' ? 'Fixed discount' : 'Percentage'}
+                    </small>
+                  </td>
                   <td>{promo.packages.join(', ')}</td>
                   <td>
                     {promo.regions
@@ -242,7 +250,9 @@ function PromoEditor({
       ? editable(previous)
       : {
           code: '',
+          discount_type: 'percent',
           discount_percent: 10,
+          discount_amount_chf: null,
           packages,
           regions,
           first_wash_only: true,
@@ -251,12 +261,28 @@ function PromoEditor({
           ends_at: null,
         },
   )
+  const savedDiscounts = useRef({
+    percent: previous?.discount_percent ?? 10,
+    amount: previous?.discount_amount_chf ?? 20,
+  })
+  function chooseDiscount(type: PromoInput['discount_type']) {
+    const current =
+      draft.discount_type === 'percent' ? draft.discount_percent : draft.discount_amount_chf
+    if (current != null) savedDiscounts.current[draft.discount_type] = current
+    setDraft({
+      ...draft,
+      discount_type: type,
+      discount_percent: type === 'percent' ? savedDiscounts.current.percent : null,
+      discount_amount_chf: type === 'amount' ? savedDiscounts.current.amount : null,
+    })
+  }
   const [start, setStart] = useState(localTime(draft.starts_at)),
     [end, setEnd] = useState(localTime(draft.ends_at))
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('')
   useEffect(() => {
     ref.current?.showModal()
+    ref.current?.querySelector<HTMLInputElement>('input')?.focus()
   }, [])
   function select(key: 'packages' | 'regions', value: string) {
     setDraft({
@@ -272,6 +298,23 @@ function PromoEditor({
     setError('')
     if (!/^[a-z0-9][a-z0-9_-]{2,31}$/i.test(draft.code.trim())) {
       setError('Use 3–32 letters, numbers, hyphens or underscores.')
+      return
+    }
+    const value =
+      draft.discount_type === 'amount' ? draft.discount_amount_chf : draft.discount_percent
+    if (
+      value == null ||
+      !Number.isFinite(value) ||
+      value <= 0 ||
+      (draft.discount_type === 'percent'
+        ? !Number.isInteger(value) || value > 100
+        : value > 100000 || Math.abs(value * 100 - Math.round(value * 100)) > 0.00001)
+    ) {
+      setError(
+        draft.discount_type === 'amount'
+          ? 'Enter a CHF amount from 0.01 to 100,000, with up to two decimals.'
+          : 'Enter a whole percentage from 1 to 100.',
+      )
       return
     }
     if (!draft.packages.length || !draft.regions.length) {
@@ -314,7 +357,7 @@ function PromoEditor({
       </div>
       <form onSubmit={submit} aria-busy={busy}>
         <fieldset disabled={busy} className="promo-editor-fields">
-          <div className="form-grid">
+          <section className="promo-editor-section">
             <label className="field">
               Code
               <input
@@ -322,83 +365,129 @@ function PromoEditor({
                 autoComplete="off"
                 required
                 maxLength={32}
+                placeholder="e.g. welcome20"
                 value={draft.code}
                 onChange={(e) => setDraft({ ...draft, code: e.target.value.toLowerCase() })}
               />
             </label>
-            <label className="field">
-              Discount, %
-              <input
-                type="number"
-                min={1}
-                max={100}
-                step={1}
-                required
-                value={draft.discount_percent}
-                onChange={(e) => setDraft({ ...draft, discount_percent: Number(e.target.value) })}
-              />
-            </label>
-          </div>
-          <fieldset className="promo-options">
-            <legend>Packages</legend>
-            {packages.map((item) => (
-              <label key={item}>
+            <div className="promo-discount-controls">
+              <div className="promo-discount-type" role="group" aria-label="Discount type">
+                {(['percent', 'amount'] as const).map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    aria-pressed={draft.discount_type === type}
+                    onClick={() => chooseDiscount(type)}
+                  >
+                    {type === 'percent' ? 'Percentage · %' : 'Fixed amount · CHF'}
+                  </button>
+                ))}
+              </div>
+              <label className="field">
+                {draft.discount_type === 'amount' ? 'Discount · CHF' : 'Discount · %'}
+                <input
+                  type="number"
+                  min={draft.discount_type === 'amount' ? 0.01 : 1}
+                  max={draft.discount_type === 'amount' ? 100000 : 100}
+                  step={draft.discount_type === 'amount' ? '0.01' : '1'}
+                  required
+                  value={
+                    (draft.discount_type === 'amount'
+                      ? draft.discount_amount_chf
+                      : draft.discount_percent) ?? ''
+                  }
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      [draft.discount_type === 'amount'
+                        ? 'discount_amount_chf'
+                        : 'discount_percent']:
+                        e.target.value === '' ? null : Number(e.target.value),
+                    })
+                  }
+                />
+              </label>
+            </div>
+            <p className="promo-preview">
+              On CHF 100:{' '}
+              <strong>CHF {(100 - promoDiscount(100, draft)).toLocaleString('en-CH')}</strong>
+              <span> after discount</span>
+            </p>
+          </section>
+          <section className="promo-editor-section">
+            <fieldset className="promo-options">
+              <legend>Packages</legend>
+              {packages.map((item) => (
+                <label key={item}>
+                  <input
+                    type="checkbox"
+                    checked={draft.packages.includes(item)}
+                    onChange={() => select('packages', item)}
+                  />
+                  {item}
+                </label>
+              ))}
+            </fieldset>
+            <fieldset className="promo-options">
+              <legend>Regions</legend>
+              {regions.map((item) => (
+                <label key={item}>
+                  <input
+                    type="checkbox"
+                    checked={draft.regions.includes(item)}
+                    onChange={() => select('regions', item)}
+                  />
+                  {item === 'geneva' ? 'Geneva' : 'Ticino'}
+                </label>
+              ))}
+            </fieldset>
+          </section>
+          <section className="promo-editor-section">
+            <div className="promo-condition-toggles">
+              <label className="promo-checkbox">
                 <input
                   type="checkbox"
-                  checked={draft.packages.includes(item)}
-                  onChange={() => select('packages', item)}
+                  checked={draft.first_wash_only}
+                  onChange={(e) => setDraft({ ...draft, first_wash_only: e.target.checked })}
                 />
-                {item}
+                First wash only
               </label>
-            ))}
-          </fieldset>
-          <fieldset className="promo-options">
-            <legend>Regions</legend>
-            {regions.map((item) => (
-              <label key={item}>
+              <label className="promo-checkbox">
                 <input
                   type="checkbox"
-                  checked={draft.regions.includes(item)}
-                  onChange={() => select('regions', item)}
+                  checked={draft.enabled}
+                  onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
                 />
-                {item === 'geneva' ? 'Geneva' : 'Ticino'}
+                Enabled
               </label>
-            ))}
-          </fieldset>
-          <div className="form-grid">
-            <label className="field">
-              Starts · Europe/Zurich
-              <input
-                type="datetime-local"
-                value={start}
-                onChange={(e) => setStart(e.target.value)}
-              />
-            </label>
-            <label className="field">
-              Ends · Europe/Zurich
-              <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
-            </label>
-          </div>
-          <label className="promo-checkbox">
-            <input
-              type="checkbox"
-              checked={draft.first_wash_only}
-              onChange={(e) => setDraft({ ...draft, first_wash_only: e.target.checked })}
-            />
-            First wash only
-          </label>
-          <label className="promo-checkbox">
-            <input
-              type="checkbox"
-              checked={draft.enabled}
-              onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
-            />
-            Enabled
-          </label>
-          <p className="promo-help">
-            The discount includes selected extras. First-wash eligibility is checked when confirming
-            the booking.
-          </p>
+            </div>
+            <details className="promo-validity" open={!!previous?.starts_at || !!previous?.ends_at}>
+              <summary>
+                <CalendarDays size={15} />
+                <span>Validity dates</span>
+                <small>{start || end ? 'Date limits set' : 'No date limits'}</small>
+                <ChevronDown size={14} />
+              </summary>
+              <div className="form-grid">
+                <label className="field">
+                  Starts · Europe/Zurich
+                  <input
+                    type="datetime-local"
+                    value={start}
+                    onChange={(e) => setStart(e.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  Ends · Europe/Zurich
+                  <input
+                    type="datetime-local"
+                    value={end}
+                    onChange={(e) => setEnd(e.target.value)}
+                  />
+                </label>
+              </div>
+            </details>
+          </section>
           {error && (
             <p className="form-error" role="alert">
               {error}
