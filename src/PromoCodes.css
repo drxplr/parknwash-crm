@@ -74,79 +74,6 @@
   font-size: 13px;
   color: #21613a;
 }
-.promo-dialog {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  width: min(600px, calc(100vw - 24px));
-  --panel-inset: 20px;
-  max-height: 90dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border: 1px solid #e5e5e5;
-  border-radius: 20px;
-  padding: 0;
-  color: #262626;
-  background: #fff;
-  box-shadow: 0 20px 80px #0002;
-}
-.promo-dialog::backdrop {
-  background: #0005;
-}
-.promo-dialog h2 {
-  font-size: 17px;
-  margin: 0;
-}
-.promo-editor-fields {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0;
-  min-width: 0;
-}
-.promo-dialog .field {
-  font-size: 12px;
-}
-.promo-dialog .field input {
-  font-size: 14px;
-  color: #333;
-}
-.promo-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  border: 0;
-  padding: 0;
-  margin: 0;
-  font-size: 12px;
-}
-.promo-options legend {
-  font-size: 12px;
-  color: #737373;
-  margin-bottom: 8px;
-}
-.promo-options label,
-.promo-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-.promo-options input,
-.promo-checkbox input {
-  accent-color: #176bdf;
-}
-.promo-editor-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 14px var(--panel-inset);
-  border-top: 1px solid #efefef;
-  position: sticky;
-  bottom: 0;
-  background: #fff;
-}
 .account-big-dawg {
   display: inline-flex !important;
   align-items: center;
@@ -170,104 +97,177 @@
   align-items: center;
   gap: 8px;
 }
-@media (max-width: 600px) {
-  .promo-dialog .form-grid {
-    grid-template-columns: 1fr;
-  }
-  .promo-table td,
-  .promo-table th {
-    padding: 12px;
-  }
-  .topbar-avatar .account-big-dawg {
-    font-size: 9px !important;
-  }
-}
 
-.promo-dialog .dialog-top {
-  position: sticky;
-  top: 0;
-  z-index: 2;
+.promo-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(460px, calc(100vw - 24px));
+  --panel-inset: 20px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #e5e5e5;
+  border-radius: 18px;
+  padding: 0;
+  color: #262626;
   background: #fff;
+  box-shadow: 0 20px 80px #0002;
+}
+.promo-dialog::backdrop {
+  background: #0005;
+}
+.promo-dialog .dialog-top {
   padding: 14px var(--panel-inset);
+  background: #fff;
 }
 .promo-dialog .dialog-top h2 {
+  margin: 0;
   font-size: 14px;
   font-weight: 500;
 }
-.promo-editor-section {
-  display: grid;
-  gap: 12px;
-  padding: 16px var(--panel-inset);
-  border-bottom: 1px solid #efefef;
-}
-.promo-dialog .field {
-  font-size: 11px;
-  gap: 8px;
-}
-.promo-dialog .field input {
+.promo-editor-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
   min-width: 0;
-  min-height: 40px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: #f7f8fa;
-  border: 1px solid transparent;
+}
+.promo-main-fields {
+  padding: 4px var(--panel-inset) 0;
+}
+.promo-field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 58px;
   font-size: 13px;
 }
-.promo-discount-type {
-  display: flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 10px;
-  background: #f0f1f3;
-  align-self: end;
+.promo-field-row + .promo-field-row {
+  border-top: 1px solid #ededed;
 }
-.promo-discount-type button {
-  flex: 1;
-  min-height: 32px;
-  padding: 6px 9px;
+.promo-field-row > input {
+  width: 66%;
+}
+.promo-dialog input:not([type='checkbox']),
+.promo-dialog select {
+  min-width: 0;
+  min-height: 36px;
+  border: 0;
   border-radius: 7px;
-  font-size: 11px;
-  color: #737373;
-}
-.promo-discount-type button[aria-pressed='true'] {
-  background: #fff;
+  padding: 8px;
+  background: #f6f6f7;
   color: #171717;
-  box-shadow: 0 1px 3px #0000000a;
+  font: inherit;
 }
-.promo-discount-controls {
+.promo-field-row > input {
+  text-align: right;
+}
+.promo-amount-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.promo-amount-field input {
+  width: 100px;
+  text-align: right;
+  appearance: textfield;
+}
+.promo-amount-field input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.promo-amount-field select {
+  width: 70px;
+}
+.promo-dialog :is(input, select, summary):focus-visible {
+  outline: 2px solid #0066ff;
+  outline-offset: 2px;
+}
+.promo-conditions {
+  margin: 0 var(--panel-inset);
+  border-top: 1px solid #ededed;
+}
+.promo-dialog .promo-conditions > summary {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 130px;
-  gap: 12px;
+  grid-template-columns: 1fr 14px;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 14px 0;
+  margin: 0;
+  list-style: none;
+  cursor: pointer;
+  font-size: 13px;
 }
-.promo-preview {
-  padding: 10px 12px;
-  border: 1px solid #edf0f3;
-  border-radius: 10px;
-  background: #fafbfc;
-  font-size: 12px;
+.promo-conditions > summary::-webkit-details-marker {
+  display: none;
+}
+.promo-dialog .promo-conditions > summary::after {
+  content: none;
+}
+.promo-conditions > summary small {
+  grid-row: 2;
+  color: #737373;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.promo-conditions > summary svg {
+  grid-column: 2;
+  grid-row: 1 / 3;
   color: #737373;
 }
-.promo-preview strong {
-  font-weight: 500;
-  color: #171717;
+.promo-conditions[open] > summary svg {
+  transform: rotate(180deg);
 }
-.promo-dialog .promo-options label {
-  min-height: 34px;
-  padding: 7px 9px;
-  border: 1px solid #e8e8e8;
-  border-radius: 8px;
+.promo-condition-fields {
+  display: grid;
+  gap: 16px;
+  padding: 0 0 16px;
+}
+.promo-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.promo-options legend {
+  margin-bottom: 8px;
+  color: #737373;
+  font-size: 11px;
+}
+.promo-options label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
 }
-.promo-dialog .promo-options label:has(input:checked) {
-  background: #edf3ff;
-  border-color: #b8d2ff;
-  color: #174eae;
+.promo-checkbox,
+.promo-date-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
 }
-.promo-dialog :is(.promo-checkbox, .promo-options) input[type='checkbox'] {
-  width: 14px;
-  height: 14px;
-  flex: 0 0 14px;
+.promo-date-field input {
+  max-width: 225px;
+  font-size: 12px !important;
+}
+.promo-dialog input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
   margin: 0;
+  accent-color: #0066ff;
+}
+.promo-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px var(--panel-inset);
+  border-top: 1px solid #ededed;
+  background: #fff;
 }
 .promo-dialog .form-error {
   margin: 0;
@@ -277,39 +277,13 @@
   .promo-dialog {
     --panel-inset: 16px;
   }
-  .promo-discount-controls {
-    grid-template-columns: minmax(0, 1fr);
+  .promo-table :is(td, th) {
+    padding: 12px;
   }
-  .promo-dialog .promo-editor-actions .btn {
-    flex: 1;
+  .topbar-avatar .account-big-dawg {
+    font-size: 9px !important;
   }
-}
-
-.promo-condition-toggles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 20px;
-}
-.promo-validity > summary {
-  display: grid;
-  grid-template-columns: 15px auto minmax(0, 1fr) 14px;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 0;
-  margin: 0;
-  font-size: 12px;
-}
-.promo-validity > summary::after {
-  display: none;
-}
-.promo-validity > summary > small {
-  color: #737373;
-  font-size: 11px;
-  justify-self: end;
-}
-.promo-validity[open] > summary > svg:last-child {
-  transform: rotate(180deg);
-}
-.promo-validity > .form-grid {
-  padding-top: 8px;
+  .promo-date-field {
+    flex-wrap: wrap;
+  }
 }

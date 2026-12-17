@@ -63,10 +63,9 @@ export function Kpi({
     <div className="report-kpi">
       <span>
         {label}
-        <Hint text={hint} />
+        <Hint text={`${caption}. ${hint}`} />
       </span>
       <strong>{value}</strong>
-      <p className="report-kpi-caption">{caption}</p>
       <Change now={now} before={before} unit={unit} />
     </div>
   )
